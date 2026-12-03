@@ -27,8 +27,8 @@ function localApi(mode: string): Plugin {
         headers: req.headers as Record<string, string>,
         body: req.method === "GET" || req.method === "HEAD" ? undefined : body,
       });
-      // Dev: load through Vite so edits hot-reload. Preview: plain dynamic import via tsx is
-      // unavailable, so the dev server's module graph is required (see below).
+      // Dev: load through Vite's SSR loader so edits apply without a restart.
+      // Preview: there is no dev server, so use the copy bundled into this config file.
       const mod = devServer
         ? ((await devServer.ssrLoadModule("/server/classifyHandler.ts")) as typeof import("./server/classifyHandler"))
         : await import("./server/classifyHandler");

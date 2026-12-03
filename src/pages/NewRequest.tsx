@@ -12,7 +12,7 @@ import {
 } from "../components/classification/ClassificationViews";
 import { ModeSelector, type ClassifierMode } from "../components/classification/ModeSelector";
 import { SourceLabel } from "../components/ui/badges";
-import { Button, cn, FieldLabel, inputClass, PageHeader, Panel, Select } from "../components/ui/primitives";
+import { Button, cn, FieldLabel, inputClass, PageHeader, Panel, Select, textareaClass } from "../components/ui/primitives";
 import { EXAMPLE_REQUESTS } from "../data/exampleRequests";
 import { PROPERTIES } from "../data/properties";
 import { classifyLive, LiveClassificationError } from "../lib/api";
@@ -248,7 +248,7 @@ export default function NewRequest() {
               <textarea
                 id="description"
                 rows={5}
-                className={cn(inputClass, "leading-relaxed", errors.description && "border-emergency")}
+                className={cn(inputClass, textareaClass, errors.description && "border-emergency")}
                 value={form.description}
                 placeholder="What is happening, where, and since when? Avoid names and phone numbers."
                 aria-invalid={Boolean(errors.description)}

@@ -40,18 +40,30 @@ export const Button = forwardRef<
   );
 });
 
+/**
+ * Labelled native select. `variant="filter"` is the compact toolbar style:
+ * label hidden visually, smaller control, and highlighted while `active`
+ * (i.e. while it narrows the results), so applied filters are visible at a glance.
+ */
 export function Select({
   label,
   hideLabel,
   className,
   children,
+  variant = "field",
+  active,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hideLabel?: boolean }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; hideLabel?: boolean; variant?: "field" | "filter"; active?: boolean }) {
+  const filter = variant === "filter";
   return (
     <label className={cn("flex flex-col gap-1 text-[13px]", className)}>
-      <span className={cn("text-muted", hideLabel && "sr-only")}>{label}</span>
+      <span className={cn("font-medium text-ink", (hideLabel || filter) && "sr-only")}>{label}</span>
       <select
-        className="h-8 rounded-md border border-line bg-surface px-2 pr-7 text-[13px] text-ink hover:border-[#cbd3dc]"
+        className={cn(
+          "rounded-md border bg-surface pr-7 text-ink hover:border-[#cbd3dc]",
+          filter ? "h-7 px-2 text-xs" : "h-8 px-2.5 text-[13px]",
+          filter && active ? "border-[#b9c7d6] bg-accent-soft font-medium text-accent" : "border-line",
+        )}
         {...props}
       >
         {children}
@@ -71,8 +83,10 @@ export function FieldLabel({ htmlFor, children, hint }: { htmlFor: string; child
   );
 }
 
+/** Single-line inputs share the select height (32px); add `textareaClass` for multi-line text. */
 export const inputClass =
-  "w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[14px] text-ink placeholder:text-[#9aa6b3] hover:border-[#cbd3dc]";
+  "w-full rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink placeholder:text-[#9aa6b3] hover:border-[#cbd3dc] [&:not(textarea)]:h-8";
+export const textareaClass = "py-2 text-[14px] leading-relaxed";
 
 /** Modal built on the native <dialog> element (focus trap + Escape for free). */
 export function Dialog({
@@ -154,7 +168,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">{title}</h1>
+        <h1 className="text-[20px] leading-tight font-semibold tracking-[-0.015em]">{title}</h1>
         {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}

@@ -19,6 +19,15 @@ test("1. inbox loads demo data with live KPIs and emergencies first", async ({ p
   expect(urgencies[0]).toBe("Emergency");
   const ranks = urgencies.map((u) => URGENCY_RANK[u as keyof typeof URGENCY_RANK]);
   expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+
+  // KPI cells double as quick filters.
+  await page.getByRole("button", { name: /Open emergencies/ }).click();
+  await expect(page).toHaveURL(/priority=Emergency/);
+  await expect(requestItems(page)).toHaveCount(4);
+  await page.getByRole("button", { name: /Awaiting review/ }).click();
+  await expect(requestItems(page)).toHaveCount(8);
+  await page.getByRole("button", { name: /Open requests/ }).click();
+  await expect(requestItems(page)).toHaveCount(21);
 });
 
 test("2. inbox search, filters and sort work and persist in the URL", async ({ page }) => {

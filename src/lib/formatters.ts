@@ -20,6 +20,21 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/** Table-friendly date and time: drops the year when it is the current year. */
+export function formatDateTimeShort(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const year = (date: Date) => date.toLocaleString("en-US", { year: "numeric", timeZone: TZ });
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(year(d) === year(now) ? {} : { year: "numeric" as const }),
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TZ,
+  });
+}
+
 /** "3h ago", "2d ago"; falls back to a date after a week. */
 export function formatRelative(iso: string, now: Date = new Date()): string {
   const t = Date.parse(iso);

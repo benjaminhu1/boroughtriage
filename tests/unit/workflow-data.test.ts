@@ -3,6 +3,7 @@ import { buildDemoWorkspace } from "../../src/data/demoWorkspace";
 import { analyticsKpis, countByUrgency, filterRequests, inboxKpis, requestsByWeek, resolutionHours } from "../../src/lib/analytics";
 import { classifyRuleBased } from "../../src/lib/classification/engine";
 import { EMERGENCY_NOTICE } from "../../src/lib/classification/safety";
+import { formatDateTimeShort, formatRelative } from "../../src/lib/formatters";
 import { DUPLICATE_SETTINGS, findPotentialDuplicates, jaccardSimilarity, normalizeText, tokenize } from "../../src/lib/duplicates";
 import {
   approveClassification,
@@ -252,5 +253,17 @@ describe("demo workspace and storage", () => {
     const storage = new MemoryStorage();
     storage.setItem(PREFERENCES_KEY, JSON.stringify({ inboxSort: "sideways" }));
     expect(loadPreferences(storage).inboxSort).toBe("priority");
+  });
+});
+
+describe("display formatters", () => {
+  const now = new Date("2026-12-03T15:00:00Z");
+  it("omits the year for dates in the current year and keeps it otherwise", () => {
+    expect(formatDateTimeShort("2026-12-02T16:30:00Z", now)).toBe("Dec 2, 11:30 AM");
+    expect(formatDateTimeShort("2025-12-02T16:30:00Z", now)).toBe("Dec 2, 2025, 11:30 AM");
+  });
+  it("returns a dash for invalid timestamps", () => {
+    expect(formatDateTimeShort("not a date", now)).toBe("—");
+    expect(formatRelative("not a date", now)).toBe("—");
   });
 });

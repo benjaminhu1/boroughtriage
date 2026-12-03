@@ -2,7 +2,7 @@ import { Check, Copy, Loader2, Minus, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { ClarifyingQuestions, ClassificationFields, EmergencyBanner, Rationale, SafetyRulesTable } from "../components/classification/ClassificationViews";
 import { SourceLabel } from "../components/ui/badges";
-import { Button, cn, EmptyState, FieldLabel, inputClass, PageHeader, Panel, Select } from "../components/ui/primitives";
+import { Button, cn, EmptyState, FieldLabel, inputClass, PageHeader, Panel, Select, textareaClass } from "../components/ui/primitives";
 import { EVALUATION_CASES, type EvaluationCategory } from "../data/evaluationCases";
 import { EXAMPLE_REQUESTS } from "../data/exampleRequests";
 import { claudeAnswered, SAVED_CLAUDE } from "../data/savedClaude";
@@ -283,7 +283,7 @@ export default function ClassificationLab() {
               <textarea
                 id="lab-description"
                 rows={4}
-                className={cn(inputClass, "leading-relaxed", inputError && "border-emergency")}
+                className={cn(inputClass, textareaClass, inputError && "border-emergency")}
                 value={description}
                 onChange={(e) => {
                   setDescription(e.target.value);

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RequestDetail } from "../components/inbox/RequestDetail";
 import { RequestList } from "../components/inbox/RequestList";
+import { PriorityIcon } from "../components/ui/badges";
 import { Button, cn, EmptyState, inputClass, PageHeader, Select } from "../components/ui/primitives";
 import { PROPERTIES, propertyName } from "../data/properties";
 import { inboxKpis } from "../lib/analytics";
@@ -11,29 +12,50 @@ import { sortByPriority } from "../lib/workflow";
 import { useWorkspace } from "../state/WorkspaceContext";
 import { TRADES, URGENCIES, WORK_STATUSES, type MaintenanceRequest } from "../types";
 
-function KpiStrip({ requests }: { requests: MaintenanceRequest[] }) {
+type KpiFilter = { status: string; priority: string };
+
+function KpiStrip({ requests, current, onPick }: { requests: MaintenanceRequest[]; current: KpiFilter; onPick: (f: KpiFilter) => void }) {
   const k = inboxKpis(requests);
-  const cells = [
-    { label: "Open requests", value: k.open, note: "Not yet resolved" },
-    { label: "Open emergencies", value: k.emergency, note: "Need immediate review", tone: k.emergency > 0 ? "text-emergency" : "" },
-    { label: "Awaiting review", value: k.awaitingReview, note: "Classification not approved" },
-    { label: "Resolved", value: k.resolved, note: "Including duplicates closed" },
+  const cells: { label: string; value: number; filter: KpiFilter; emergency?: boolean }[] = [
+    { label: "Open requests", value: k.open, filter: { status: "open", priority: "all" } },
+    { label: "Open emergencies", value: k.emergency, filter: { status: "open", priority: "Emergency" }, emergency: true },
+    { label: "Awaiting review", value: k.awaitingReview, filter: { status: "Awaiting Review", priority: "all" } },
+    { label: "Resolved", value: k.resolved, filter: { status: "Resolved", priority: "all" } },
   ];
   return (
-    <dl className="mb-5 grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface md:grid-cols-4" data-testid="kpi-strip">
-      {cells.map((c, i) => (
-        <div
-          key={c.label}
-          className={cn("px-4 py-3", i % 2 === 1 && "border-l border-line", i >= 2 && "border-t border-line md:border-t-0", i === 2 && "md:border-l")}
-        >
-          <dt className="text-[13px] text-muted">{c.label}</dt>
-          <dd className={cn("mt-0.5 text-2xl font-semibold tabular-nums", c.tone)} data-testid={`kpi-${c.label.toLowerCase().replace(/\s+/g, "-")}`}>
-            {c.value}
-          </dd>
-          <dd className="text-xs text-[#8d99a6]">{c.note}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="mb-4 grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface md:grid-cols-4" data-testid="kpi-strip">
+      {cells.map((c, i) => {
+        const active = current.status === c.filter.status && current.priority === c.filter.priority;
+        const alarm = c.emergency && c.value > 0;
+        return (
+          <button
+            key={c.label}
+            type="button"
+            onClick={() => onPick(c.filter)}
+            aria-pressed={active}
+            title={`Show ${c.label.toLowerCase()}`}
+            className={cn(
+              "flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-canvas",
+              i % 2 === 1 && "border-l border-line",
+              i >= 2 && "border-t border-line md:border-t-0",
+              i === 2 && "md:border-l",
+              active && "bg-canvas shadow-[inset_0_-2px_0_var(--color-accent)]",
+            )}
+          >
+            <span className="flex items-center gap-1.5 text-[13px] text-muted">
+              {alarm && <PriorityIcon urgency="Emergency" />}
+              {c.label}
+            </span>
+            <span
+              className={cn("text-xl font-semibold tabular-nums", alarm ? "text-emergency" : "text-ink")}
+              data-testid={`kpi-${c.label.toLowerCase().replace(/\s+/g, "-")}`}
+            >
+              {c.value}
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -101,10 +123,21 @@ export default function Inbox() {
             </Button>
           }
         />
-        <KpiStrip requests={requests} />
+        <KpiStrip
+          requests={requests}
+          current={{ status, priority }}
+          onPick={(f) => {
+            const next = new URLSearchParams(params);
+            next.delete("priority");
+            next.delete("status");
+            if (f.priority !== "all") next.set("priority", f.priority);
+            if (f.status !== "open") next.set("status", f.status);
+            setParams(next, { replace: true });
+          }}
+        />
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-line bg-surface lg:grid lg:h-[calc(100vh-15.5rem)] lg:min-h-[560px] lg:grid-cols-[minmax(340px,400px)_1fr]">
+      <div className="overflow-hidden rounded-lg border border-line bg-surface lg:grid lg:h-[calc(100vh-12.75rem)] lg:min-h-[560px] lg:grid-cols-[minmax(330px,380px)_1fr]">
         {/* Left: filters + list */}
         <div className={cn("flex min-h-0 flex-col lg:border-r lg:border-line", requestId && "hidden lg:flex")}>
           <div className="space-y-2 border-b border-line p-3">
@@ -116,11 +149,11 @@ export default function Inbox() {
                 placeholder="Search by ID, title, unit or description"
                 value={q}
                 onChange={(e) => setFilter("q", e.target.value, "")}
-                className={cn(inputClass, "h-8 pl-8 text-[13px]")}
+                className={cn(inputClass, "pl-8")}
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Select label="Property" hideLabel value={property} onChange={(e) => setFilter("property", e.target.value, "all")}>
+            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+              <Select label="Property" variant="filter" active={property !== "all"} value={property} onChange={(e) => setFilter("property", e.target.value, "all")}>
                 <option value="all">All properties</option>
                 {PROPERTIES.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -128,19 +161,19 @@ export default function Inbox() {
                   </option>
                 ))}
               </Select>
-              <Select label="Trade" hideLabel value={trade} onChange={(e) => setFilter("trade", e.target.value, "all")}>
+              <Select label="Trade" variant="filter" active={trade !== "all"} value={trade} onChange={(e) => setFilter("trade", e.target.value, "all")}>
                 <option value="all">All trades</option>
                 {TRADES.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </Select>
-              <Select label="Priority" hideLabel value={priority} onChange={(e) => setFilter("priority", e.target.value, "all")}>
+              <Select label="Priority" variant="filter" active={priority !== "all"} value={priority} onChange={(e) => setFilter("priority", e.target.value, "all")}>
                 <option value="all">All priorities</option>
                 {URGENCIES.map((u) => (
                   <option key={u}>{u}</option>
                 ))}
               </Select>
-              <Select label="Status" hideLabel value={status} onChange={(e) => setFilter("status", e.target.value, "open")}>
+              <Select label="Status" variant="filter" active={status !== "open"} value={status} onChange={(e) => setFilter("status", e.target.value, "open")}>
                 <option value="open">Open requests</option>
                 <option value="all">All statuses</option>
                 {WORK_STATUSES.map((s) => (
@@ -166,7 +199,7 @@ export default function Inbox() {
                   aria-label="Sort requests"
                   value={prefs.inboxSort}
                   onChange={(e) => setSort(e.target.value as Preferences["inboxSort"])}
-                  className="h-7 rounded border border-line bg-surface px-1.5 text-xs text-ink"
+                  className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink hover:border-[#cbd3dc]"
                 >
                   <option value="priority">Priority</option>
                   <option value="newest">Newest first</option>

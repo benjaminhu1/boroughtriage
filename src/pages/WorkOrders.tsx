@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ActivityHistory } from "../components/inbox/ActivityHistory";
 import { EmergencyBanner } from "../components/classification/ClassificationViews";
-import { FlagBadge, StatusBadge, UrgencyBadge } from "../components/ui/badges";
+import { FlagBadge, StatusBadge, StatusIcon, UrgencyBadge } from "../components/ui/badges";
 import { Button, cn, EmptyState, inputClass, PageHeader, Select } from "../components/ui/primitives";
 import { PROPERTIES, propertyName } from "../data/properties";
-import { formatDateTime, formatRelative } from "../lib/formatters";
+import { formatDateTime, formatDateTimeShort, formatRelative } from "../lib/formatters";
 import { loadPreferences, savePreferences } from "../lib/storage";
 import { canTransition, createWorkOrder, reassignWorkOrder, STATUS_TRANSITIONS, updateStatus } from "../lib/workflow";
 import { useWorkspace } from "../state/WorkspaceContext";
@@ -118,7 +118,8 @@ export default function WorkOrders() {
     <div className="px-4 py-5 lg:px-6">
       <PageHeader title="Work orders" subtitle="Track every request from review to resolution. Status changes and assignments are local simulations." />
 
-      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+      <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="flex gap-1 overflow-x-auto border-b border-line px-2 pt-2" role="group" aria-label="Filter by status">
         {(["all", ...WORK_STATUSES] as const).map((s) => (
           <button
             key={s}
@@ -126,19 +127,19 @@ export default function WorkOrders() {
             aria-pressed={status === s}
             onClick={() => setParam("status", s, "all")}
             className={cn(
-              "rounded-md border px-2.5 py-1 text-[13px]",
-              status === s ? "border-accent bg-accent text-white" : "border-line bg-surface text-ink hover:border-[#cbd3dc]",
+              "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pt-1 pb-2 text-[13px] whitespace-nowrap",
+              status === s ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink",
             )}
           >
+            {s !== "all" && <StatusIcon status={s} />}
             {s === "all" ? "All" : s}
-            <span className={cn("ml-1.5 tabular-nums", status === s ? "text-white/80" : "text-muted")}>{s === "all" ? requests.length : counts[s]}</span>
+            <span className="text-xs text-muted tabular-nums">{s === "all" ? requests.length : counts[s]}</span>
           </button>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-line bg-surface">
-        <div className="grid gap-2 border-b border-line p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_repeat(3,minmax(150px,200px))]">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2.5">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
             <input
               type="search"
@@ -146,10 +147,10 @@ export default function WorkOrders() {
               placeholder="Search by ID, title or unit"
               value={q}
               onChange={(e) => setParam("q", e.target.value, "")}
-              className={cn(inputClass, "h-8 pl-8 text-[13px]")}
+              className={cn(inputClass, "h-7 pl-8 text-xs")}
             />
           </div>
-          <Select label="Property" hideLabel value={property} onChange={(e) => setParam("property", e.target.value, "all")}>
+          <Select label="Property" variant="filter" active={property !== "all"} value={property} onChange={(e) => setParam("property", e.target.value, "all")}>
             <option value="all">All properties</option>
             {PROPERTIES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -157,29 +158,27 @@ export default function WorkOrders() {
               </option>
             ))}
           </Select>
-          <Select label="Assigned team" hideLabel value={team} onChange={(e) => setParam("team", e.target.value, "all")}>
+          <Select label="Assigned team" variant="filter" active={team !== "all"} value={team} onChange={(e) => setParam("team", e.target.value, "all")}>
             <option value="all">All teams</option>
             <option value="unassigned">Unassigned</option>
             {ASSIGNMENT_TEAMS.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </Select>
-          <Select label="Priority" hideLabel value={urgency} onChange={(e) => setParam("urgency", e.target.value, "all")}>
+          <Select label="Priority" variant="filter" active={urgency !== "all"} value={urgency} onChange={(e) => setParam("urgency", e.target.value, "all")}>
             <option value="all">All priorities</option>
             {URGENCIES.map((u) => (
               <option key={u}>{u}</option>
             ))}
           </Select>
-        </div>
-        <div className="flex items-center justify-between border-b border-line-soft px-3 py-1.5 text-xs text-muted">
-          <span aria-live="polite">
-            {rows.length} of {requests.length} requests
+          <span className="ml-auto flex items-center gap-2 text-xs text-muted" aria-live="polite">
+            {filtersActive && (
+              <button type="button" className="text-accent underline underline-offset-2" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                Clear filters
+              </button>
+            )}
+            {rows.length} of {requests.length}
           </span>
-          {filtersActive && (
-            <button type="button" className="text-accent underline underline-offset-2" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-              Clear filters
-            </button>
-          )}
         </div>
 
         {rows.length === 0 ? (
@@ -219,7 +218,7 @@ export default function WorkOrders() {
                       >
                         {r.id}
                       </button>
-                      <div className="text-xs text-muted">{r.workOrder?.id ?? "No work order"}</div>
+                      {r.workOrder && <div className="text-xs text-muted tabular-nums">{r.workOrder.id}</div>}
                     </td>
                     <td className="max-w-[320px] px-3 py-2 align-top">
                       <div className="truncate font-medium">{r.title}</div>
@@ -235,8 +234,8 @@ export default function WorkOrders() {
                       {r.duplicateOf && <div className="mt-0.5 text-xs text-muted">Duplicate of {r.duplicateOf}</div>}
                     </td>
                     <td className="px-3 py-2 align-top">{r.workOrder?.assignedTeam ?? <span className="text-muted">Unassigned</span>}</td>
-                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted">{formatDateTime(r.submittedAt)}</td>
-                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted">{formatRelative(lastUpdated(r))}</td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted tabular-nums">{formatDateTimeShort(r.submittedAt)}</td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted tabular-nums">{formatRelative(lastUpdated(r))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -252,11 +251,11 @@ export default function WorkOrders() {
 
 function WorkOrderDrawer({ request, requestedId, onClose }: { request: MaintenanceRequest | undefined; requestedId: string; onClose: () => void }) {
   const { runAction, nextWorkOrderId } = useWorkspace();
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const [team, setTeam] = useState<AssignmentTeam | "">(request?.workOrder?.assignedTeam ?? request?.classification.suggested_assignment ?? "");
 
   useEffect(() => {
-    closeRef.current?.focus();
+    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -274,7 +273,9 @@ function WorkOrderDrawer({ request, requestedId, onClose }: { request: Maintenan
         aria-modal="true"
         aria-labelledby="wo-drawer-title"
         data-testid="work-order-drawer"
-        className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-[0_0_40px_rgb(24_37_50/0.15)]"
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative outline-none flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-[0_0_40px_rgb(24_37_50/0.15)]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
@@ -286,7 +287,7 @@ function WorkOrderDrawer({ request, requestedId, onClose }: { request: Maintenan
               {request?.title ?? "Request not found"}
             </h2>
           </div>
-          <button ref={closeRef} type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-line-soft hover:text-ink" aria-label="Close work order">
+          <button type="button" onClick={onClose} className="rounded p-1 text-muted hover:bg-line-soft hover:text-ink" aria-label="Close work order">
             <X className="size-4" />
           </button>
         </div>

@@ -169,12 +169,12 @@ export default function Analytics() {
           ))}
         </Select>
         <label className="flex flex-col gap-1 text-[13px]">
-          <span className="text-muted">From</span>
-          <input type="date" value={from} max={to || undefined} onChange={(e) => setParam("from", e.target.value, "")} className={cn(inputClass, "h-8 py-0 text-[13px]")} />
+          <span className="font-medium text-ink">From</span>
+          <input type="date" value={from} max={to || undefined} onChange={(e) => setParam("from", e.target.value, "")} className={inputClass} />
         </label>
         <label className="flex flex-col gap-1 text-[13px]">
-          <span className="text-muted">To</span>
-          <input type="date" value={to} min={from || undefined} onChange={(e) => setParam("to", e.target.value, "")} className={cn(inputClass, "h-8 py-0 text-[13px]")} />
+          <span className="font-medium text-ink">To</span>
+          <input type="date" value={to} min={from || undefined} onChange={(e) => setParam("to", e.target.value, "")} className={inputClass} />
         </label>
         {filtersActive && <Button onClick={() => setParams(new URLSearchParams(), { replace: true })}>Clear filters</Button>}
       </div>

@@ -12,7 +12,7 @@ BoroughTriage is a portfolio demo of an AI-assisted maintenance inbox for reside
 
 | View | Purpose |
 |---|---|
-| **Request inbox** (default) | Split-pane inbox with live KPIs (open, emergencies, awaiting review, resolved), plus search, filters by property, trade, priority and status, and sorting by priority or date. The detail pane shows every classification field, the evidence, the safety rules that fired, potential duplicates and the activity history. Actions: approve, edit, request clarification, create a work order, mark as duplicate. On phones the detail opens full screen. |
+| **Request inbox** (default) | Split-pane inbox with live KPIs (open, emergencies, awaiting review, resolved) that double as quick filters, plus search, filters by property, trade, priority and status, and sorting by priority or date. The detail pane shows every classification field, the evidence, the safety rules that fired, potential duplicates and the activity history. Actions: approve, edit, request clarification, create a work order, mark as duplicate. On phones the detail opens full screen. |
 | **New request** | An intake form with six example scenarios. *Classify request* shows the suggestion for review and editing before anything is created. Descriptions must be non-empty and are capped at 2,000 characters. |
 | **Work orders** | A table of every request through Awaiting Review, Approved, Assigned, In Progress and Resolved. Search, filters, sortable columns, and a drawer for status changes, reassignment and history. |
 | **Analytics** | Total requests, emergency rate, average resolution time and outstanding count, plus charts by week, urgency, trade and property. Filters by property and date range. Every chart has a table view. |
@@ -87,7 +87,7 @@ npx tsx scripts/run-claude-evaluation.ts --confirm-paid-api-calls
 
 Results below are from the runs listed. Re-run the commands to reproduce.
 
-- **Unit tests (Vitest):** 96 tests in 4 files, all passing. They cover:
+- **Unit tests (Vitest):** 98 tests in 4 files, all passing. They cover:
   - schema validation;
   - safety rules, including negation, hedging and stopped hazards;
   - the rule-based classifier;

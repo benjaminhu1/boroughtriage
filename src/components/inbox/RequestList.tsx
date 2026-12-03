@@ -3,7 +3,7 @@ import { useRef, type KeyboardEvent } from "react";
 import { propertyName } from "../../data/properties";
 import { formatDate } from "../../lib/formatters";
 import type { MaintenanceRequest } from "../../types";
-import { StatusBadge, URGENCY_STYLES, UrgencyBadge } from "../ui/badges";
+import { StatusBadge, UrgencyBadge } from "../ui/badges";
 import { cn } from "../ui/primitives";
 
 export function RequestList({
@@ -46,39 +46,42 @@ export function RequestList({
               onClick={() => onSelect(r.id)}
               aria-current={selected ? "true" : undefined}
               className={cn(
-                "group relative block w-full py-2.5 pr-3 pl-4 text-left transition-colors",
+                "group relative flex w-full gap-2.5 py-2.5 pr-3 pl-4 text-left transition-colors",
                 selected ? "bg-accent-soft" : "hover:bg-canvas",
               )}
             >
-              {/* Urgency edge: the one persistent color cue in the list. */}
-              <span className={cn("absolute inset-y-2 left-0 w-[3px] rounded-r", URGENCY_STYLES[u].bar, u === "Routine" && !selected && "opacity-60")} aria-hidden />
-              <div className="flex items-start justify-between gap-2">
-                <span className={cn("min-w-0 truncate text-[13.5px]", selected ? "font-semibold" : "font-medium")}>{r.title}</span>
-                <span className="shrink-0 text-xs text-muted">{formatDate(r.submittedAt)}</span>
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
-                <span className="tabular-nums">{r.id}</span>
-                <span aria-hidden className="text-[#c3ccd6]">/</span>
-                <span className="truncate">
-                  {propertyName(r.propertyId)} {r.unit}
-                </span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <UrgencyBadge urgency={u} />
-                <span className="rounded border border-line px-1.5 py-0.5 text-xs text-muted">{r.classification.trade}</span>
-                <StatusBadge status={r.status} />
-                {r.needsClarification && r.status !== "Resolved" && (
-                  <span className="inline-flex items-center gap-0.5 text-xs text-urgent" title="Needs clarification">
-                    <HelpCircle className="size-3.5" aria-hidden />
-                    <span className="sr-only">Needs clarification</span>
+              {/* Only emergencies get an edge: the one loud cue in an otherwise calm list. */}
+              {u === "Emergency" && <span className="absolute inset-y-0 left-0 w-[3px] bg-emergency" aria-hidden />}
+              <UrgencyBadge urgency={u} iconOnly className="mt-[3px]" />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className={cn("min-w-0 truncate text-[13.5px] text-ink", selected ? "font-semibold" : "font-medium")}>{r.title}</span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{formatDate(r.submittedAt)}</span>
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-xs text-muted">
+                  <span className="min-w-0 truncate">
+                    <span className="tabular-nums">{r.id}</span>
+                    <span aria-hidden className="mx-1.5 text-[#c3ccd6]">/</span>
+                    {propertyName(r.propertyId)} {r.unit}
+                    <span aria-hidden className="mx-1.5 text-[#c3ccd6]">/</span>
+                    {r.classification.trade}
                   </span>
-                )}
-                {r.duplicateReview && (
-                  <span className="inline-flex items-center gap-0.5 text-xs text-urgent" title="Potential duplicate">
-                    <Copy className="size-3.5" aria-hidden />
-                    <span className="sr-only">Potential duplicate</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-2">
+                    {r.needsClarification && r.status !== "Resolved" && (
+                      <span className="inline-flex text-urgent" title="Needs clarification">
+                        <HelpCircle className="size-3.5" aria-hidden />
+                        <span className="sr-only">Needs clarification</span>
+                      </span>
+                    )}
+                    {r.duplicateReview && (
+                      <span className="inline-flex text-urgent" title="Potential duplicate">
+                        <Copy className="size-3.5" aria-hidden />
+                        <span className="sr-only">Potential duplicate</span>
+                      </span>
+                    )}
+                    <StatusBadge status={r.status} iconOnly />
                   </span>
-                )}
+                </div>
               </div>
             </button>
           </li>

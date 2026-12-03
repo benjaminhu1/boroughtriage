@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ClipboardPlus, Copy, MessageCircleQuestion, Pencil } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { propertyName } from "../../data/properties";
@@ -23,7 +23,7 @@ import {
   EmergencyBanner,
   Rationale,
 } from "../classification/ClassificationViews";
-import { FlagBadge, SourceLabel, StatusBadge, URGENCY_STYLES, UrgencyBadge } from "../ui/badges";
+import { FlagBadge, SourceLabel, StatusBadge, UrgencyBadge } from "../ui/badges";
 import { Button, cn, Dialog, inputClass, Select } from "../ui/primitives";
 import { ActivityHistory } from "./ActivityHistory";
 
@@ -33,7 +33,7 @@ function Section({ title, children, aside }: { title: string; children: ReactNod
   return (
     <section className="border-t border-line px-5 py-4">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-[13px] font-semibold">{title}</h3>
+        <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
         {aside}
       </div>
       {children}
@@ -88,7 +88,7 @@ function DecisionTrail({ request }: { request: MaintenanceRequest }) {
               className={cn(
                 "flex size-4 items-center justify-center rounded-full text-[10px] font-semibold",
                 s.state === "done" && "bg-resolved-soft text-resolved",
-                s.state === "pending" && "bg-[#f1eff8] text-[#5d4a8a]",
+                s.state === "pending" && "bg-accent-soft text-accent ring-1 ring-accent/40",
                 s.state === "flag" && "bg-urgent-soft text-urgent",
               )}
               aria-hidden
@@ -97,7 +97,7 @@ function DecisionTrail({ request }: { request: MaintenanceRequest }) {
             </span>
             {s.label}
           </div>
-          <p className={cn("mt-1 text-[13px]", s.state === "pending" ? "font-medium text-[#5d4a8a]" : "text-ink")}>{s.detail}</p>
+          <p className={cn("mt-1 text-[13px]", s.state === "pending" ? "font-medium text-accent" : "text-ink")}>{s.detail}</p>
           {s.extra && <div className="mt-1">{s.extra}</div>}
         </li>
       ))}
@@ -133,8 +133,8 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
 
   return (
     <article className="flex h-full flex-col" aria-labelledby="request-title" data-testid="request-detail">
-      {/* Header: urgency rule across the top, then identity. */}
-      <div className={cn("h-1 shrink-0", URGENCY_STYLES[c.urgency].bar)} aria-hidden />
+      {/* Emergencies get a red rule across the top; other priorities stay quiet. */}
+      {isEmergency && <div className="h-1 shrink-0 bg-emergency" aria-hidden />}
       <div className="px-5 pt-4 pb-4">
         {onBack && (
           <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink lg:hidden">
@@ -143,13 +143,13 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
         )}
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className="font-medium tabular-nums text-ink">{request.id}</span>
-          <StatusBadge status={request.status} />
           <UrgencyBadge urgency={c.urgency} />
+          <StatusBadge status={request.status} />
           {request.needsClarification && !resolved && <FlagBadge tone="warning">Needs clarification</FlagBadge>}
           {request.duplicateReview && <FlagBadge tone="warning">Potential duplicate</FlagBadge>}
           {request.workOrder && <FlagBadge>{request.workOrder.id}{request.workOrder.assignedTeam ? ` · ${request.workOrder.assignedTeam}` : ""}</FlagBadge>}
         </div>
-        <h2 id="request-title" className="mt-2 text-lg leading-snug font-semibold">
+        <h2 id="request-title" className="mt-2 text-[17px] leading-snug font-semibold tracking-[-0.01em]">
           {request.title}
         </h2>
         <p className="mt-0.5 text-[13px] text-muted">
@@ -165,8 +165,9 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
         )}
 
         {/* Actions */}
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Review actions">
+        <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Review actions">
           <Button
+            size="sm"
             variant={approved ? "secondary" : "primary"}
             disabled={approved}
             onClick={() => runAction(request.id, (r) => approveClassification(r, now()), "Classification approved.")}
@@ -174,20 +175,16 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
             <Check className="size-3.5" aria-hidden />
             {approved ? "Approved" : "Approve classification"}
           </Button>
-          <Button onClick={() => setDialog("edit")}>
-            <Pencil className="size-3.5" aria-hidden />
+          <Button size="sm" onClick={() => setDialog("edit")}>
             Edit classification
           </Button>
-          <Button onClick={() => setDialog("clarify")} disabled={resolved}>
-            <MessageCircleQuestion className="size-3.5" aria-hidden />
+          <Button size="sm" onClick={() => setDialog("clarify")} disabled={resolved}>
             Request clarification
           </Button>
-          <Button onClick={() => setDialog("workOrder")} disabled={Boolean(workOrderBlocked)} title={workOrderBlocked ?? undefined}>
-            <ClipboardPlus className="size-3.5" aria-hidden />
+          <Button size="sm" onClick={() => setDialog("workOrder")} disabled={Boolean(workOrderBlocked)} title={workOrderBlocked ?? undefined}>
             Create work order
           </Button>
-          <Button onClick={() => setDialog("duplicate")} disabled={Boolean(duplicateBlocked)} title={duplicateBlocked ?? undefined}>
-            <Copy className="size-3.5" aria-hidden />
+          <Button size="sm" variant="ghost" onClick={() => setDialog("duplicate")} disabled={Boolean(duplicateBlocked)} title={duplicateBlocked ?? undefined}>
             Mark as duplicate
           </Button>
         </div>

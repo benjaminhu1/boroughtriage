@@ -73,7 +73,7 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
             <Icon className="size-4 shrink-0" aria-hidden />
             <span className="flex-1">{label}</span>
             {to === "/inbox" && awaiting > 0 && (
-              <span className="rounded bg-[#33475d] px-1.5 text-[11px] leading-5 text-white" aria-label={`${awaiting} awaiting review`}>
+              <span className="rounded bg-[#33475d] px-1.5 text-[11px] leading-5 text-white tabular-nums" aria-label={`${awaiting} awaiting review`}>
                 {awaiting}
               </span>
             )}
@@ -143,12 +143,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* The wrapper paints the sidebar color for the full page height; the inner panel stays in view. */}
       <div className="hidden w-[220px] shrink-0 bg-sidebar lg:block">
       <aside className="sticky top-0 flex h-screen flex-col" aria-label="Primary">
-        <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
-          <Logo className="size-7" />
-          <div className="leading-tight">
-            <div className="text-[14px] font-semibold text-white">BoroughTriage</div>
-            <div className="text-[11px] text-sidebar-text">Every request, the right priority.</div>
+        <div className="px-4 pt-4 pb-5">
+          <div className="flex items-center gap-2.5">
+            <Logo className="size-7" />
+            <span className="text-[14px] font-semibold tracking-[-0.01em] text-white">BoroughTriage</span>
           </div>
+          <p className="mt-2 text-[11.5px] leading-snug text-sidebar-text">Every request, the right priority.</p>
         </div>
         <nav className="flex-1 px-2.5" aria-label="Main navigation">
           <NavItems />
@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur-sm lg:px-6">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-line bg-surface px-4 lg:px-6">
           <button type="button" className="-ml-1 rounded p-1.5 text-ink hover:bg-line-soft lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu className="size-5" />
           </button>
@@ -197,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className={cn("size-1.5 rounded-full", liveStatus?.liveEnabled ? "bg-resolved" : "bg-[#a9b4c0]")} aria-hidden />
             {liveStatus?.liveEnabled ? "Live Claude available" : "Rule-based mode"}
           </span>
-          <span className="rounded bg-urgent-soft px-2 py-0.5 text-xs font-medium text-urgent" data-testid="demo-indicator">
+          <span className="rounded bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent" data-testid="demo-indicator" title="All requests, residents and properties are synthetic">
             Demo data
           </span>
         </header>

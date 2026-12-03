@@ -5,7 +5,7 @@ import { EMERGENCY_NOTICE, type SafetyReport } from "../../lib/classification/sa
 import { ASSIGNMENT_TEAMS, TRADES, URGENCIES, type Classification, type Urgency } from "../../types";
 import type { ClassificationEdit } from "../../lib/workflow";
 import { UrgencyBadge } from "../ui/badges";
-import { cn, inputClass, Select } from "../ui/primitives";
+import { cn, inputClass, Select, textareaClass } from "../ui/primitives";
 
 export function EmergencyBanner({ message = EMERGENCY_NOTICE, preserved }: { message?: string; preserved?: boolean }) {
   return (
@@ -21,7 +21,7 @@ export function EmergencyBanner({ message = EMERGENCY_NOTICE, preserved }: { mes
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[132px_1fr] items-start gap-3 py-1.5">
+    <div className="grid grid-cols-[112px_1fr] items-start gap-3 py-1.5 sm:grid-cols-[132px_1fr]">
       <dt className="text-[13px] text-muted">{label}</dt>
       <dd className="min-w-0 text-[13px]">{children}</dd>
     </div>
@@ -117,51 +117,44 @@ export function ClarifyingQuestions({ c }: { c: Classification }) {
   );
 }
 
+/**
+ * Triggered and negated safety rules. A stacked list rather than a table so the
+ * matched text stays readable on a phone.
+ */
 export function SafetyRulesTable({ safety }: { safety: SafetyReport }) {
   if (safety.triggered.length === 0 && safety.negated.length === 0) {
     return <p className="text-[13px] text-muted">No deterministic safety rule matched. That does not mean the situation is safe.</p>;
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-[13px]">
-        <thead className="text-muted">
-          <tr className="border-b border-line">
-            <th className="py-1.5 pr-3 font-normal">Rule</th>
-            <th className="py-1.5 pr-3 font-normal">Effect</th>
-            <th className="py-1.5 font-normal">Matched text</th>
-          </tr>
-        </thead>
-        <tbody>
-          {safety.triggered.map((t) => (
-            <tr key={t.ruleId} className="border-b border-line-soft align-top">
-              <td className="py-1.5 pr-3">
-                <div className="font-medium">{t.label}</div>
-                <div className="text-xs text-muted">{t.ruleId}</div>
-              </td>
-              <td className="py-1.5 pr-3">
-                <span className="whitespace-nowrap">
-                  Minimum <UrgencyBadge urgency={t.level} />
-                </span>
-                {(t.speculative || t.ceased) && (
-                  <div className="mt-0.5 text-xs text-muted">{t.ceased ? "Described as stopped; kept for review" : "Described as possible; kept for review"}</div>
-                )}
-              </td>
-              <td className="py-1.5 text-muted">“{t.evidence}”</td>
-            </tr>
-          ))}
-          {safety.negated.map((n) => (
-            <tr key={`neg-${n.ruleId}`} className="border-b border-line-soft align-top text-muted">
-              <td className="py-1.5 pr-3">
-                <div>{n.label}</div>
-                <div className="text-xs">{n.ruleId}</div>
-              </td>
-              <td className="py-1.5 pr-3">Not applied (negated)</td>
-              <td className="py-1.5">“{n.evidence}”</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-line-soft overflow-hidden rounded-md border border-line text-[13px]">
+      {safety.triggered.map((t) => (
+        <li key={t.ruleId} className="px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="font-medium">
+              {t.label} <span className="ml-1 text-xs font-normal text-muted">{t.ruleId}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+              Raises to <UrgencyBadge urgency={t.level} />
+            </span>
+          </div>
+          <p className="mt-0.5 text-muted">“{t.evidence}”</p>
+          {(t.speculative || t.ceased) && (
+            <p className="mt-0.5 text-xs text-urgent">{t.ceased ? "Described as stopped; kept for review" : "Described as possible; kept for review"}</p>
+          )}
+        </li>
+      ))}
+      {safety.negated.map((n) => (
+        <li key={`neg-${n.ruleId}`} className="px-3 py-2 text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span>
+              {n.label} <span className="ml-1 text-xs">{n.ruleId}</span>
+            </span>
+            <span className="text-xs">Not applied: negated</span>
+          </div>
+          <p className="mt-0.5">“{n.evidence}”</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -257,7 +250,7 @@ export function ClassificationEditor({
           onChange={(e) => onReasonChange(e.target.value)}
           rows={2}
           maxLength={500}
-          className={cn(inputClass, downgradingEmergency && reason.trim().length < 10 && "border-[#e3b4b4]")}
+          className={cn(inputClass, textareaClass, downgradingEmergency && reason.trim().length < 10 && "border-[#e3b4b4]")}
           placeholder={downgradingEmergency ? "What did you confirm that makes this less urgent?" : "Why was the classification changed?"}
         />
         {downgradingEmergency && (

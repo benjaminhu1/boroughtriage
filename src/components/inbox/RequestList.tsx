@@ -42,6 +42,7 @@ export function RequestList({
               type="button"
               data-request-id={r.id}
               data-testid="request-item"
+              data-urgency={u}
               onClick={() => onSelect(r.id)}
               aria-current={selected ? "true" : undefined}
               className={cn(

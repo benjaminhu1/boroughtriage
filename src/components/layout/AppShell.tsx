@@ -35,7 +35,7 @@ function Breadcrumbs() {
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-1 text-[13px] text-muted">
         {crumbs.map((c, i) => (
-          <li key={i} className="flex min-w-0 items-center gap-1">
+          <li key={i} className={cn("flex min-w-0 items-center gap-1", i === 0 && crumbs.length > 1 && "hidden sm:flex", i === 1 && "[&>svg]:hidden sm:[&>svg]:block")}>
             {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-[#a9b4c0]" aria-hidden />}
             {c.to && i < crumbs.length - 1 ? (
               <Link to={c.to} className="truncate hover:text-ink">
@@ -140,7 +140,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[220px] shrink-0 flex-col bg-sidebar lg:flex" aria-label="Primary">
+      {/* The wrapper paints the sidebar color for the full page height; the inner panel stays in view. */}
+      <div className="hidden w-[220px] shrink-0 bg-sidebar lg:block">
+      <aside className="sticky top-0 flex h-screen flex-col" aria-label="Primary">
         <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
           <Logo className="size-7" />
           <div className="leading-tight">
@@ -153,6 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <SidebarFooter onReset={() => setConfirmReset(true)} />
       </aside>
+      </div>
 
       {/* Mobile drawer */}
       {mobileOpen && (

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "eval:rules": "tsx scripts/eval-rules.ts"
+    "eval:rules": "tsx scripts/eval-rules.ts",
+    "screenshots": "tsx scripts/capture-screenshots.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

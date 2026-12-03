@@ -2,6 +2,8 @@
 
 **Every request, the right priority.**
 
+**Live demo: [boroughtriage.vercel.app](https://boroughtriage.vercel.app)**. The demo runs in rule-based mode with no API key; live Claude classification is disabled on the public deployment.
+
 BoroughTriage is a maintenance-request inbox for residential property management. It suggests a trade and urgency for each request and screens it for safety hazards. It also flags likely duplicates, and it leaves every decision to a person.
 
 It is a portfolio project. All properties, residents and requests are synthetic.

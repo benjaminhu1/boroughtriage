@@ -13,7 +13,7 @@ import { chromium, type Page } from "@playwright/test";
 
 const base = process.argv[2] ?? "http://localhost:4318";
 // SCREENSHOT_DIR lets design reviews write elsewhere without touching the committed images.
-const outDir = process.env.SCREENSHOT_DIR ? `${process.env.SCREENSHOT_DIR.replace(/[\/]$/, "")}/` : fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
+const outDir = process.env.SCREENSHOT_DIR ? `${process.env.SCREENSHOT_DIR.replace(/[\\/]$/, "")}/` : fileURLToPath(new URL("../docs/screenshots/", import.meta.url));
 mkdirSync(outDir, { recursive: true });
 
 const SIZES = [

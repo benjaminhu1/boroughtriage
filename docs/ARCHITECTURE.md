@@ -70,7 +70,7 @@ The token exemption for local development applies only to loopback connections (
 
 `lib/duplicates.ts` compares a new request only with requests from the same property and unit submitted within 14 days. It uses Jaccard similarity over normalized, lightly stemmed tokens with stop words removed.
 
-The spec's starting threshold of 0.75 caught 1 of the 3 seeded re-reports, which scored 0.80, 0.67 and 0.40. At 0.5 it catches 2 of the 3. The highest-scoring unrelated pair from the same unit scores 0.13. Matches are flagged for review and never merged.
+A threshold of 0.75 caught 1 of the 3 seeded re-reports, which scored 0.80, 0.67 and 0.40. At 0.5 it catches 2 of the 3. The highest-scoring unrelated pair from the same unit scores 0.13. Matches are flagged for review and never merged.
 
 ## Evaluation
 

@@ -2,201 +2,199 @@
 
 **Every request, the right priority.**
 
-BoroughTriage is a portfolio demo of an AI-assisted maintenance inbox for residential property management. It classifies resident requests by trade, urgency and safety risk, flags possible duplicates, and keeps a person in charge of every decision. It is a companion to my BoroughLedger project.
+BoroughTriage is a maintenance-request inbox for residential property management. It suggests a trade and urgency for each request and screens it for safety hazards. It also flags likely duplicates, and it leaves every decision to a person.
 
-> Synthetic demo. Every property, resident and request is invented. This is not a product, it is not affiliated with any property-management company or software vendor, and it must never be used to report a real emergency.
+It is a portfolio project. All properties, residents and requests are synthetic.
 
-![Maintenance inbox, desktop](docs/screenshots/inbox-desktop.png)
+> Not a product, and not affiliated with any property-management company or software vendor. Never use it to report a real emergency.
+
+![Maintenance inbox with emergencies sorted first](docs/screenshots/inbox-desktop.png)
+
+## The problem
+
+Maintenance requests arrive as free text. "The cabinet hinge squeaks" sits next to "smel gas in kitchn", and messages are often rushed, misspelled or about several problems at once. A coordinator has to read each one, pick the trade and decide how fast to respond.
+
+Mistakes are costly in both directions:
+- **Rated too low**, a hazard waits in a queue, with risks to residents, property damage and liability.
+- **Rated too high**, on-call staff and vendor budgets go to routine work.
+
+BoroughTriage tests how much of this first pass software can take on safely. It explains each suggestion, escalates conservatively, and routes nothing until a coordinator approves it.
 
 ## What it does
 
 | View | Purpose |
 |---|---|
-| **Request inbox** (default) | Split-pane inbox with live KPIs (open, emergencies, awaiting review, resolved) that double as quick filters, plus search, filters by property, trade, priority and status, and sorting by priority or date. The detail pane shows every classification field, the evidence, the safety rules that fired, potential duplicates and the activity history. Actions: approve, edit, request clarification, create a work order, mark as duplicate. On phones the detail opens full screen. |
-| **New request** | An intake form with six example scenarios. *Classify request* shows the suggestion for review and editing before anything is created. Descriptions must be non-empty and are capped at 2,000 characters. |
-| **Work orders** | A table of every request through Awaiting Review, Approved, Assigned, In Progress and Resolved. Search, filters, sortable columns, and a drawer for status changes, reassignment and history. |
-| **Analytics** | Total requests, emergency rate, average resolution time and outstanding count, plus charts by week, urgency, trade and property. Filters by property and date range. Every chart has a table view. |
-| **Classification Lab** | Run any text or scenario through the rule-based classifier (and live Claude, if enabled). Inspect and copy the validated JSON, see the triggered safety rules, compare classifiers field by field, and review the evaluation results. |
+| **Inbox** | A split-pane queue with emergencies first. KPI tiles double as filters, and there is search plus property, trade, priority and status filters. The detail pane shows the classification, quoted evidence, triggered safety rules, possible duplicates and a decision trail. Actions: approve, edit, request clarification, create a work order, mark as duplicate. |
+| **New request** | An intake form that classifies a request for review and editing before anything is saved. |
+| **Work orders** | A table of requests from review through resolution, with status changes, reassignment and history in a side drawer. |
+| **Analytics** | Volume, emergency rate, resolution time and backlog, broken down by week, urgency, trade and property. Every chart has a table view. |
+| **Classification Lab** | Runs any text through the classifiers, shows the validated JSON and the safety rules that fired, and reports evaluation results. |
 
-A **Demo data** badge is always visible. **Reset demo data** in the sidebar restores the original dataset after a confirmation.
+| Emergency detail | Classified intake |
+|---|---|
+| ![Emergency request detail](docs/screenshots/inbox-emergency-detail-desktop.png) | ![New request after classification](docs/screenshots/new-request-classified-desktop.png) |
+| **Work orders** | **Analytics** |
+| ![Work order table](docs/screenshots/work-orders-desktop.png) | ![Analytics dashboard](docs/screenshots/analytics-desktop.png) |
+| **Classification Lab** | **Phone** |
+| ![Classification Lab with evaluation results](docs/screenshots/classification-lab-desktop.png) | <img src="docs/screenshots/inbox-mobile.png" alt="Inbox on a phone" width="260"> |
 
-## Classification modes
+Tablet and phone captures of every view are in [`docs/screenshots`](docs/screenshots).
 
-Every result is labeled with its source.
+## How classification works
 
-| Mode | Label in the app | When |
-|---|---|---|
-| A. Rule-based | "Rule-based classification" | Default. Runs in the browser with no network call and no key. |
-| B. Live Claude | "Live Claude classification (model)" | Only when the server is configured (see below). Uses structured outputs validated against a Zod schema. If the call fails, the result is labeled "Rule-based fallback" and requires human review. |
-| C. Saved Claude | "Saved Claude classification — not a live API call" | Only real outputs saved by `scripts/run-claude-evaluation.ts`. **This repository ships with none.** The Lab says "Not evaluated" instead of showing invented numbers. |
+Every request goes through the same pipeline, whichever classifier runs:
 
-All three share the same schema and pass through the same independent safety layer. That layer can only raise urgency, never lower it.
+1. **Validate the input.** The description must be non-empty and at most 2,000 characters.
+2. **Run the safety screen.** Deterministic rules look for:
+   - gas;
+   - carbon monoxide;
+   - fire or smoke;
+   - sparking or exposed wiring;
+   - water near electrical fixtures;
+   - major flooding;
+   - structural collapse;
+   - elevator entrapment;
+   - loss of heat in severe cold.
 
-- Gas, carbon monoxide, smoke or fire, sparking, water near electrical, major flooding, collapse and elevator entrapment are Emergency.
-- Negated mentions ("no smoke") are ignored.
-- Hedged mentions ("might be a leak") or stopped ones ("it stopped sparking") stay Urgent and prompt a clarifying question. Gas and CO are the exception: they escalate even when hedged.
-- Emergencies always require human approval before a work order can be created or the request can be closed as a duplicate.
-- A reviewer can downgrade an emergency only with a written reason, and the original warning stays in the record.
+   The rules read negation ("no gas smell"), hedging ("might be sparking") and hazards that have stopped. They also tolerate common misspellings. If a request mentions a hazard word no rule can interpret, it is sent to human review.
+3. **Get a suggestion.** It comes from one of two classifiers:
+   - The **rule-based classifier** is the default. It uses weighted keyword scoring and runs in the browser with no network call or API key.
+   - **Claude** is optional and server-side only. It returns structured output validated against a strict Zod schema.
+4. **Finalize.** The safety layer can only **raise** urgency. It routes emergencies to on-call, requires human review for them, and removes evidence quotes that don't appear in the request. When the classifier and the safety rules disagree, the disagreement is recorded and shown.
 
-Requests that may be emergencies show this notice:
+Every result is labeled with its source:
+- Rule-based;
+- Live Claude;
+- Rule-based fallback, used when the Claude call fails;
+- Reviewer-entered;
+- Saved Claude, from a real recorded run. The repository ships with no saved runs, so the Lab shows "Not evaluated" rather than invented numbers.
 
-> Potential emergency detected. Immediate human review is required. If there is an immediate danger, contact the appropriate emergency service. Do not rely on this demo for emergency assistance.
+Human review is built into the workflow:
+- Nothing gets a work order until a coordinator approves the classification.
+- Emergencies and safety-flagged requests can't be closed as duplicates before review.
+- Downgrading an emergency requires a written reason, and the original warning stays on the record.
+- Contacting residents and assigning vendors are simulated. Nothing is ever sent.
 
-## Run it locally
+**Duplicate detection** compares requests from the same property and unit within 14 days, using Jaccard similarity of normalized words. The threshold is 0.5. At 0.75 only 1 of the 3 seeded re-reports was caught; 0.5 catches 2 of 3, while the most similar unrelated pair scores 0.13. Matches are flagged for a person, never merged automatically.
 
-Requires Node.js 20 or newer.
+## Architecture
 
-```bash
-npm install
-npm run dev            # http://localhost:5173
+```
+Browser (React SPA)                              Optional server (Vercel function)
+  pages, components                                api/classify.ts
+  state: localStorage, validated with Zod   ──▶    server/classifyHandler.ts   gates: off by default,
+  lib/classification: schema, safety rules,        server/claudeClassifier.ts  access token, size limits
+    rule-based classifier, engine           ◀──    validated + safety-checked result
+  lib: workflow, duplicates, analytics, evaluation
 ```
 
-Other commands:
+- **Stack:** React 19, TypeScript, Vite, Tailwind CSS, Zod, Recharts and the Anthropic TypeScript SDK on the server.
+- **Shared code:** The classification code in `src/lib` is shared by the browser and the server function.
+- **Pure business rules:** Workflow rules (approval, assignment, duplicates, status changes) are pure functions with unit tests.
+- **Browser-side checks:** The browser re-checks any server result. It validates the schema, accepts only expected source labels, and re-runs the safety layer.
 
-```bash
-npm run typecheck
-npm test               # Vitest unit tests
-npm run build          # type-check + production build to dist/
-npm run test:e2e       # Playwright against `vite preview` (build first)
-npm run eval:rules     # rule-based evaluation metrics and every miss
-```
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the pipeline, endpoint gates and data model in more detail.
 
-Playwright uses its bundled Chromium (`npx playwright install chromium`). To use an installed browser instead, set `PLAYWRIGHT_CHANNEL=msedge` or `PLAYWRIGHT_CHANNEL=chrome`.
+## Results
 
-## Enabling live Claude classification (optional, paid)
+### Tests
 
-Live mode is **off by default** and costs money per request. The API key is only ever read on the server: it is never sent to the browser, stored in `localStorage` or logged.
+| Suite | Result |
+|---|---|
+| Unit tests (Vitest) | 122 passing |
+| End-to-end tests (Playwright, production build, Microsoft Edge on Windows) | 17 passing |
+| Production build (`npm run build`) | Succeeds |
 
-1. Copy `.env.example` to `.env.local` (which git ignores) and set:
-   ```
-   ANTHROPIC_API_KEY=your-key
-   ANTHROPIC_MODEL=claude-opus-5-5
-   LIVE_CLASSIFICATION_ENABLED=true
-   ```
-2. Restart `npm run dev`. The top bar changes from "Rule-based mode" to "Live Claude available", and the Live Claude option becomes selectable.
-
-On any deployed environment the endpoint also requires `LIVE_CLASSIFICATION_ACCESS_TOKEN`. Without it the endpoint refuses to run, so an unauthenticated paid endpoint is never exposed. Reviewers type the token into the app, which keeps it in memory for the tab only.
-
-To record real Claude results for the Lab, run the following. It makes about 44 paid requests, and up to 88 if outputs need a retry.
-
-```bash
-npx tsx scripts/run-claude-evaluation.ts --confirm-paid-api-calls
-```
-
-## Testing and results
-
-Results below are from the runs listed. Re-run the commands to reproduce.
-
-- **Unit tests (Vitest):** 122 tests in 4 files, all passing. They cover:
-  - schema validation;
-  - safety rules, including negation, hedging and stopped hazards;
+- **Unit tests** cover:
+  - the schema;
+  - safety rules (negation, hedging, misspellings, prompt injection);
   - the rule-based classifier;
   - evidence checks;
-  - duplicate detection;
+  - duplicates;
   - workflow rules;
   - storage recovery;
   - analytics;
-  - the Claude classifier and endpoint with a **mocked** SDK. These check request building, the single retry, no retry on auth or rate-limit errors, overrides and fallback. They also cover model and rule disagreement, malformed output and browser-side re-verification of server results. They say nothing about model accuracy.
-  - regression cases from the adversarial audit (see [docs/QA_AUDIT.md](docs/QA_AUDIT.md)).
-- **End-to-end (Playwright):** 17 tests, all passing, run against the production build in Microsoft Edge (`PLAYWRIGHT_CHANNEL=msedge`) on Windows. They cover:
-  - inbox KPIs and priority order;
-  - search, filters and sort;
-  - the detail fields;
-  - emergencies being blocked from work orders and duplicate closure until approved;
-  - an emergency downgrade requiring a reason;
-  - simulated clarification;
-  - duplicate closure;
-  - New Request classification and validation;
-  - work-order status, reassignment and history;
-  - analytics filters;
-  - Lab JSON copy and "Not evaluated";
-  - live mode being unavailable;
-  - persistence and reset;
-  - corrupted-storage recovery;
-  - the 404 page;
-  - mobile navigation.
+  - the Claude path with a **mocked** SDK. These tests check retries, fallbacks, malformed output and model-versus-rule disagreement. They say nothing about model accuracy.
+- **End-to-end tests** cover the main reviewer workflows on desktop and phone sizes. Each one fails on any browser console error.
 
-  Each test also fails on any browser console error.
-- **Production build:** `npm run build` succeeds.
+### Classifier evaluation
 
-### Evaluation
-
-There are two synthetic, hand-labeled sets. Neither reuses the prompt's few-shot examples.
-
-- **Development set** (38 cases, 12 emergencies). The rules were tuned while looking at it.
-- **Held-out set** (48 cases, 19 emergencies). Written on 2026-12-03 after the last rule change and scored once, with no tuning afterward.
-
-Both are scored by `npm run eval:rules` (add `-- --holdout` for the second) and in the Classification Lab.
+There are two synthetic, hand-labeled sets:
+- **Development set** (38 cases, 12 emergencies). The rules were tuned while looking at this set.
+- **Held-out set** (48 cases, 19 emergencies). Written after the last rule change and scored once, with no tuning afterward.
 
 | Classifier | Set | Trade accuracy | Urgency accuracy | Emergency recall | Missed emergencies | Over-escalations |
 |---|---|---|---|---|---|---|
 | Rule-based | Development | 97.4% (37/38) | 92.1% (35/38) | 100% (12/12) | 0 | 0 |
 | Rule-based | **Held-out** | 87.5% (42/48) | 75.0% (36/48) | **68.4% (13/19)** | **6** | 1 |
-| Claude | Either | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Not evaluated |
+| Claude | — | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Not evaluated |
 
-**Read the held-out row, not the development row.** The development numbers rose from 84.2% urgency and 11/12 recall before the December audit, partly because the audit fixed misspellings that also appear in that set.
-
-The six held-out emergencies the rules missed were:
-- "propane smell" (no rule for propane);
+The held-out row is the realistic one. The six emergencies the rules missed were:
+- a propane smell;
 - a CO monitor "flashing";
 - "lift stuck … w/ 2 ppl inside";
-- "reads 50" with no degree sign;
+- a temperature written without a unit;
 - "somthing burning";
-- "radiator is cold and it's 52 degrees".
+- a cold radiator at 52°F.
 
-Three of the six were still flagged for required review. Every request, flagged or not, waits for a person before any work order exists.
+Three of the six were still flagged for required review.
 
-The one over-escalation was "The CO alarm isn't going off …". The negation sits inside the matched phrase, which the negation check does not handle. It was found on the held-out set and deliberately left unfixed so the set stays held out.
+The one over-escalation was "The CO alarm isn't going off". The negation sits inside the matched phrase, which the rules don't handle.
 
-The same AI assistant wrote the rules and both label sets, so even the held-out set reflects the author's assumptions.
+Claude has not been evaluated, because that requires paid API calls.
 
-No Claude evaluation has been run, because that needs paid API calls that were not authorized.
+Run the evaluation with `npm run eval:rules`, or with `npm run eval:rules -- --holdout` for the held-out set. [docs/QA_AUDIT.md](docs/QA_AUDIT.md) records the adversarial review behind these results.
 
-## Duplicate detection
+## Getting started
 
-Requests are compared only with others from the **same property and unit** within **14 days**, using Jaccard similarity of normalized words. The spec's starting threshold of 0.75 caught 1 of the 3 seeded re-reports (scores 0.80, 0.67, 0.40). I lowered it to 0.5, which catches 2 of the 3, while the most similar unrelated pair from the same unit scores 0.13. Matches are flagged for a person to review and are never merged automatically.
+Requires Node.js 20 or newer.
 
-## Screenshots
-
-Captured from the production build at 1440×900, 768×1024 and 390×844 in `docs/screenshots/` (regenerate with `npm run screenshots -- http://localhost:4318` while `vite preview` runs on that port).
-
-## Project structure
-
-```
-src/
-  pages/                 Inbox, NewRequest, WorkOrders, Analytics, ClassificationLab
-  components/            layout shell, inbox list/detail, classification views, UI primitives
-  state/                 WorkspaceContext (localStorage persistence, toasts, live status)
-  lib/classification/    schema, safety rules, rule-based classifier, engine, Claude prompt
-  lib/                   workflow, duplicates, analytics, evaluation, storage, API client
-  data/                  properties, 40 demo seeds, 38 development + 48 held-out evaluation cases, saved Claude results (empty)
-server/                  live endpoint handler and Claude classifier (server-only)
-api/classify.ts          Vercel function
-tests/unit, tests/e2e    Vitest and Playwright
-docs/ARCHITECTURE.md     design notes
-docs/QA_AUDIT.md         adversarial audit findings and fixes
+```bash
+npm install
+npm run dev              # http://localhost:5173
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the pipeline, the endpoint gates and the data model.
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests |
+| `npm run build` | Type-check and production build to `dist/` |
+| `npm run test:e2e` | Playwright against `vite preview` (build first; `npx playwright install chromium`, or set `PLAYWRIGHT_CHANNEL=msedge` or `chrome`) |
+| `npm run eval:rules` | Rule-based evaluation with every miss listed |
+| `npm run screenshots -- http://localhost:4318` | Regenerates `docs/screenshots` while `vite preview --port 4318` is running |
+
+### Optional: live Claude classification
+
+Live mode is **off by default** and each request costs money. The API key is read only on the server. It never reaches the browser, `localStorage` or the logs.
+
+To try it locally:
+1. Copy `.env.example` to `.env.local`, which git ignores.
+2. Set `ANTHROPIC_API_KEY` and `LIVE_CLASSIFICATION_ENABLED=true`.
+3. Restart `npm run dev`.
+
+Without a token, only requests from your own machine are served. Any other environment also needs `LIVE_CLASSIFICATION_ACCESS_TOKEN`; without it, the endpoint refuses every request.
 
 ## Deploying to Vercel
 
-1. Push the repository to GitHub and import it in Vercel (framework preset: Vite). `vercel.json` handles routing.
-2. Leave every live-mode variable unset for a public demo. The app then runs entirely in rule-based mode.
-3. To enable live mode on a private preview, set `ANTHROPIC_API_KEY`, `LIVE_CLASSIFICATION_ENABLED=true` and a long random `LIVE_CLASSIFICATION_ACCESS_TOKEN` in the Vercel project settings. Share the token only with reviewers.
+1. Import the GitHub repository in Vercel. Use the **Vite** framework preset; `vercel.json` handles client-side routing.
+2. Leave every live-mode variable unset. The public demo then runs entirely in rule-based mode, and `/api/classify` returns "disabled" without calling any paid service.
+
+Enabling live mode on a deployment needs three things:
+- an API key;
+- `LIVE_CLASSIFICATION_ENABLED=true`;
+- a long random `LIVE_CLASSIFICATION_ACCESS_TOKEN`.
+
+Only do that on a private preview. A shared token is not a rate limit or a spending cap.
 
 ## Limitations
 
-- **The rule-based screen misses emergencies.** On the held-out set it caught 13 of 19 (see [Evaluation](#evaluation)). Unseen misspellings, slang ("ppl", "w/"), unlisted hazards (propane) and temperatures without units get through. It is a first pass under human review, not a safety system.
-- **Negation inside a phrase** ("the CO alarm isn't going off") is not detected, so that case over-escalates.
-- **The hazard-word net trades precision for recall.** It sends harmless mentions ("gas stove", "carbon filter", "fire escape needs paint") to required review.
-- **Live Claude inference is unverified.** No paid API call has been made in this repository, so model accuracy, latency and prompt-injection resistance in the real model are unknown. The Claude path is covered only by mocked tests, which do prove that the deterministic safety layer overrides a model that under-rates a hazard.
-- **The access token is a minimal gate.** A shared token is not per-user authentication, rate limiting or a spending cap. A real deployment would need all three, plus a provider-side budget.
-- **Demo-scale data.** All data is synthetic and lives in one browser's `localStorage`. There are no accounts, no multi-user state and no backend database.
-- **Nothing is sent.** Assignments, clarification requests and notifications are simulated.
-- **Small evaluation sets.** Both sets are small, synthetic and written by the same author as the rules.
-- **Demo policy.** The urgency policy is not a building code or legal standard.
+- **The rule-based screen misses emergencies.** It caught 13 of 19 on the held-out set. Unseen misspellings, slang, unlisted hazards (such as propane) and temperatures without units get through. It is a first pass under human review, not a safety system.
+- **Negation inside a phrase** ("the CO alarm isn't going off") is not detected.
+- **The hazard-word check is cautious.** It sends harmless mentions ("gas stove", "carbon filter") to review.
+- **Live Claude accuracy is unknown.** No paid API call has been made, and the Claude path is covered only by mocked tests.
+- **Not production infrastructure.** There are no user accounts and no backend database. Data lives in one browser's `localStorage`, and the access token is a minimal gate.
+- **Small evaluation sets.** Both are small, synthetic, and labeled by the same process that wrote the rules.
+- **Demo policy.** The urgency policy is illustrative. It is not a building code or legal standard.
 
 ## How this was built
 
-This project was built with substantial help from an AI coding assistant (Claude). I set the requirements, product direction and review criteria. The assistant wrote much of the code, tests and documentation under that direction. The commit history reflects that collaboration.
+I defined the problem, requirements, safety policy and acceptance criteria, and made the product decisions. I built it with Claude (Anthropic's AI assistant) in Claude Code, which wrote most of the code, tests and documentation under my direction. The commit history reflects that collaboration. [CLAUDE.md](CLAUDE.md) holds the guidance the assistant followed.

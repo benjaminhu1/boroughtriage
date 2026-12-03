@@ -13,8 +13,15 @@ test-results/
 playwright-report/
 coverage/
 
-# personal notes kept out of the public repo
+# personal notes and interview prep kept out of the public repo
 PROJECT_WALKTHROUGH.md
+INTERVIEW*.md
+interview-notes/
+notes/
+*.private.md
+
+# local assistant settings (CLAUDE.md itself is public)
+.claude/settings.local.json
 
 # OS / editor
 .DS_Store

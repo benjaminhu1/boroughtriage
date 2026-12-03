@@ -7,7 +7,7 @@ This is an adversarial review of the classification pipeline. No paid API calls 
 1. **Adversarial probes.** 53 hand-written inputs went through the rule-based engine. They covered misspellings, rephrasings, negated hazards, multi-issue requests, prompt injection, vague or incomplete text, and a form checkbox. A further 15 benign inputs checked for over-escalation.
 2. **Mocked Claude responses.** The live path was fed nine kinds of bad model output: null, a string, an uppercase enum, an extra field, a missing clarifying question, invented evidence, an Emergency without review, a wrong team, and output that obeyed an injected instruction.
 3. **Security and workflow review.** The audit grepped the production bundle for secrets and checked the endpoint gates, outbound network calls, source labels and the review gates in `workflow.ts`.
-4. **Held-out evaluation.** After the fixes, a new 48-case labeled set was written, frozen and scored once (see the README).
+4. **Held-out evaluation.** After the fixes, a new 48-case labeled set was written, frozen and scored once (see [Held-out results](#held-out-results)).
 
 ## Findings and fixes
 
@@ -25,7 +25,31 @@ This is an adversarial review of the classification pipeline. No paid API calls 
 
 Each fix has a regression test in `tests/unit`.
 
-The 53 probes all pass after the fixes, but they were written by the same author as the fixes. Treat that as a regression check, not evidence of accuracy.
+All 53 probes pass after the fixes. The probes and the fixes came from the same development process, so passing them is a regression check, not evidence of accuracy.
+
+## Held-out results
+
+The held-out set (`src/data/holdoutCases.ts`) was frozen after the fixes and scored once with `npm run eval:rules -- --holdout`. No rule was changed in response.
+
+| Set | Trade | Urgency | Emergency recall | Missed emergencies | Over-escalations |
+|---|---|---|---|---|---|
+| Development (38 cases, used for tuning) | 97.4% | 92.1% | 12/12 | 0 | 0 |
+| Held-out (48 cases) | 87.5% (42/48) | 75.0% (36/48) | 68.4% (13/19) | 6 | 1 |
+
+Missed emergencies:
+
+| Case | Request | Result |
+|---|---|---|
+| H02 | "Strong propane smell in the hallway outside 3C." | Other / Routine. Propane is not in the gas patterns. |
+| H03 | "Our carbon monoxide monitor is flashing and showing a high number." | Other / Routine. "Flashing" is not a recognized alarm state. |
+| H08 | "lift stuck between floors w/ 2 ppl inside" | Elevator / Urgent. "Stuck between floors" with people inside is not read as entrapment. |
+| H09 | "…the thermometer in the living room reads 50." | HVAC / Urgent. A temperature without a unit is not read. |
+| H11 | "smells like somthing burning inside the wall near the outlet" | Electrical / Routine. The misspelling breaks the burning-smell rule. |
+| H48 | "Need new blinds; also the radiator is cold and it's 52 degrees inside." | General Maintenance / Routine. The heat issue in this mixed request was not escalated; the cause has not been diagnosed. |
+
+The over-escalation is H37, "The CO alarm isn't going off…", classified as Emergency because the negation sits inside the matched phrase. It is left unfixed because the error is on the cautious side, and changing rules after a held-out run would contaminate the set.
+
+The held-out cases and labels were generated in the same AI-assisted development process as the classifier. The set is held out from tuning but not independently authored. Live Claude has not been evaluated on either set.
 
 ## Verified without change
 

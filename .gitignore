@@ -1,29 +1,29 @@
-# dependencies and build output
+# Dependencies and build output
 node_modules/
 dist/
 .vercel/
 
-# local environment files (never commit secrets)
+# Local environment files
 .env
 .env.*
 !.env.example
 
-# test artifacts
+# Test artifacts
 test-results/
 playwright-report/
 coverage/
 
-# personal notes and interview prep kept out of the public repo
+# Local notes and private files
 PROJECT_WALKTHROUGH.md
 INTERVIEW*.md
 interview-notes/
 notes/
 *.private.md
 
-# local assistant settings (CLAUDE.md itself is public)
+# Local tool settings
 .claude/settings.local.json
 
-# OS / editor
+# OS and editor files
 .DS_Store
 Thumbs.db
 *.log

@@ -75,7 +75,7 @@ A threshold of 0.75 caught 1 of the 3 seeded re-reports, which scored 0.80, 0.67
 ## Evaluation
 
 - `src/data/evaluationCases.ts` is the **development set**: 38 labeled cases in 8 categories, with 12 labeled emergencies. None of them reuse the prompt's few-shot examples. The rules were tuned while looking at it.
-- `src/data/holdoutCases.ts` is the **held-out set**: 48 cases, 19 labeled emergencies, written on 2026-12-03 after the last rule change and scored once. Do not tune against it. The same assistant wrote the rules and these labels, so it is held out from tuning but not independent of the author.
+- `src/data/holdoutCases.ts` is the **held-out set**: 48 cases, 19 labeled emergencies, written on 2026-12-03 after the last rule change and scored once. Do not tune against it. The held-out cases and labels were generated in the same AI-assisted development process as the classifier, so the set is held out from tuning but not independently authored.
 - `lib/evaluation.ts` computes trade accuracy (any listed trade counts), urgency accuracy, emergency recall, missed emergencies and over-escalations.
 - The Classification Lab computes the rule-based numbers for both sets in the browser on every visit. `npm run eval:rules` prints the development set and `npm run eval:rules -- --holdout` the held-out set, each with every failure.
 - Claude numbers appear only if `src/data/saved-claude-results.json` contains a real run written by `scripts/run-claude-evaluation.ts`. That script makes paid calls and requires `--confirm-paid-api-calls`. The file ships empty.
@@ -97,3 +97,13 @@ A threshold of 0.75 caught 1 of the 3 seeded re-reports, which scored 0.80, 0.67
 ## Deployment
 
 `vercel.json` rewrites every non-API path to `index.html`. `api/classify.ts` exports web-standard `GET` and `POST` handlers. Shared modules under `src/lib`, `src/data` and `src/types` use `.js` import extensions so the function can import them as native ES modules.
+
+The public deployment uses the Vercel Vite preset with no live-mode environment variables, so `/api/classify` reports `liveEnabled: false` and rejects every `POST` with `503 live_disabled`.
+
+### Optional live Claude mode
+
+Live classification is billed per request and stays off unless these server-only variables are set. None of them may use a `VITE_` prefix.
+
+- **Local development.** Copy `.env.example` to `.env.local`, set `ANTHROPIC_API_KEY` and `LIVE_CLASSIFICATION_ENABLED=true`, then restart `npm run dev`. The access-token requirement is waived only for loopback requests.
+- **Deployed previews.** Set `ANTHROPIC_API_KEY`, `LIVE_CLASSIFICATION_ENABLED=true` and a long random `LIVE_CLASSIFICATION_ACCESS_TOKEN`, and only on a private preview. A shared token is not a rate limit or a spending cap.
+- **Claude evaluation.** `scripts/run-claude-evaluation.ts --confirm-paid-api-calls` runs the 38 development cases and the six New Request examples through Claude and writes `src/data/saved-claude-results.json`. It makes 44 to 88 paid requests and has not been run.

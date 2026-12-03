@@ -59,8 +59,12 @@ const SPECULATIVE_CUES = [
   "potential",
 ];
 
-/** Clause boundaries: sentence punctuation, semicolons, and contrastive conjunctions. */
-const CLAUSE_BOUNDARY = /[.!?;\n]|,\s*(?:but|and|although|though)\b|\s(?:but|although|however)\s/gi;
+/**
+ * Clause boundaries: sentence punctuation, semicolons, colons, dashes, and
+ * contrastive conjunctions. Colons and dashes matter for safety: in "this is
+ * not an emergency: the CO alarm is going off" the "not" must not negate the alarm.
+ */
+const CLAUSE_BOUNDARY = /[.!?;:\n]|\s[-–—]+\s|—|,\s*(?:but|and|although|though)\b|\s(?:but|although|however)\s/gi;
 
 function clauseBounds(text: string, index: number): [number, number] {
   let start = 0;

@@ -4,6 +4,7 @@ import { ClarifyingQuestions, ClassificationFields, EmergencyBanner, Rationale, 
 import { SourceLabel } from "../components/ui/badges";
 import { Button, cn, EmptyState, FieldLabel, inputClass, PageHeader, Panel, Select, textareaClass } from "../components/ui/primitives";
 import { EVALUATION_CASES, type EvaluationCategory } from "../data/evaluationCases";
+import { HOLDOUT_CASES } from "../data/holdoutCases";
 import { EXAMPLE_REQUESTS } from "../data/exampleRequests";
 import { claudeAnswered, SAVED_CLAUDE } from "../data/savedClaude";
 import { classifyLive, LiveClassificationError } from "../lib/api";
@@ -419,6 +420,11 @@ function EvaluationSection() {
     [],
   );
 
+  const holdoutSummary = useMemo(
+    () => evaluate(HOLDOUT_CASES, (c) => classifyRuleBased({ description: c.description, context: c.context ?? {} }).classification),
+    [],
+  );
+
   const claudeAnsweredEntries = SAVED_CLAUDE.evaluation.filter(claudeAnswered);
   const claudeById = new Map(claudeAnsweredEntries.map((e) => [e.id, e.classification]));
   const claudeSummary =
@@ -443,14 +449,20 @@ function EvaluationSection() {
       </h2>
       <p className="mb-4 max-w-3xl text-[13px] text-muted">
         {EVALUATION_CASES.length} synthetic, hand-labeled requests across {Object.keys(CATEGORY_LABELS).length} categories. None of them appear in the prompt's examples. The
-        rule-based classifier was tuned while looking at this set, so its scores are a development check, not an independent accuracy measurement.
+        rule-based classifier was tuned while looking at this set, so its scores are a development check, not an independent accuracy measurement. A
+        separate set of {HOLDOUT_CASES.length} held-out cases was written after the rules were last changed and has never been tuned against.
       </p>
 
       <div className="mb-5 grid gap-4 xl:grid-cols-3">
         <Panel className="p-4" data-testid="eval-rule-based">
           <h3 className="text-[14px] font-semibold">Rule-based classifier</h3>
-          <p className="mb-3 text-xs text-muted">Computed in your browser just now, on all {ruleSummary.evaluated} cases.</p>
+          <p className="mb-3 text-xs text-muted">Computed in your browser just now.</p>
+          <h4 className="mb-1.5 text-xs font-medium text-ink">Development set ({ruleSummary.evaluated} cases, used for tuning)</h4>
           <SummaryMetrics summary={ruleSummary} />
+          <div className="mt-4 border-t border-line-soft pt-3" data-testid="eval-rule-holdout">
+            <h4 className="mb-1.5 text-xs font-medium text-ink">Held-out set ({holdoutSummary.evaluated} cases, never tuned against)</h4>
+            <SummaryMetrics summary={holdoutSummary} />
+          </div>
         </Panel>
 
         <Panel className="p-4" data-testid="eval-claude">

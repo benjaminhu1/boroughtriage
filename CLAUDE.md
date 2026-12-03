@@ -27,4 +27,5 @@ Guidance for AI coding assistants working in this repository.
 - Business rules live in pure functions (`src/lib/workflow.ts`, `analytics.ts`, `duplicates.ts`). React files only wire them up. Add unit tests next to the existing ones when you change a rule.
 - Colors come from the Tailwind theme tokens in `src/index.css`. Urgency colors carry meaning, so always pair them with a text label.
 - Changes to the demo seeds alter the e2e expectations (KPI counts, IDs). Run both test suites.
-- If you change the rule-based classifier, run `npm run eval:rules` and record the before and after numbers in the README. The evaluation set was used during development, so do not present it as independent validation.
+- If you change the rule-based classifier, run `npm run eval:rules` and record the before and after numbers in the README. The development set (`evaluationCases.ts`) was used during tuning, so do not present it as independent validation.
+- Never change rules in response to a held-out failure (`holdoutCases.ts`, `npm run eval:rules -- --holdout`). Add a similar case to the development set instead, and if you do tune on a held-out finding, say the held-out set is no longer held out.

@@ -129,7 +129,9 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
     ? "This request is resolved."
     : isEmergency && !approved
       ? "Emergency requests must be reviewed before they can be closed as duplicates."
-      : null;
+      : c.safety_hazard && !approved
+        ? "Requests with a safety flag must be reviewed before they can be closed as duplicates."
+        : null;
 
   return (
     <article className="flex h-full flex-col" aria-labelledby="request-title" data-testid="request-detail">
@@ -223,7 +225,18 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
         <DecisionTrail request={request} />
       </Section>
 
-      <Section title="Classification" aside={<SourceLabel source={request.classificationSource} model={request.classificationModel} />}>
+      <Section
+        title="Classification"
+        aside={
+          // After a reviewer edit the current values are the reviewer's, not the
+          // classifier's; the decision trail keeps the original source.
+          request.editedByReviewer ? (
+            <SourceLabel source="reviewer" />
+          ) : (
+            <SourceLabel source={request.classificationSource} model={request.classificationModel} />
+          )
+        }
+      >
         <ClassificationFields c={c} />
         <div className="mt-3">
           <Rationale c={c} overrides={request.safetyOverrides} disagreement={request.disagreement} />

@@ -146,6 +146,16 @@ describe("workflow and status transitions", () => {
     expect(unwrap(markAsDuplicate(reviewed, "REQ-1", NOW)).status).toBe("Resolved");
   });
 
+  it("does not let an unreviewed safety-flagged request be closed as a duplicate", () => {
+    const r = makeRequest("The smoke detector in the hallway is missing from the ceiling.");
+    expect(r.classification.urgency).toBe("Urgent");
+    expect(r.classification.safety_hazard).toBe(true);
+    const blocked = markAsDuplicate(r, "REQ-1", NOW);
+    expect(blocked.ok).toBe(false);
+    const reviewed = unwrap(approveClassification(r, NOW));
+    expect(unwrap(markAsDuplicate(reviewed, "REQ-1", NOW)).status).toBe("Resolved");
+  });
+
   it("sorts Emergency first, then Urgent, then Routine, newest first within a level", () => {
     const mk = (u: "Emergency" | "Urgent" | "Routine", at: string) => ({ classification: { urgency: u } as MaintenanceRequest["classification"], submittedAt: at });
     const sorted = sortByPriority([mk("Routine", "2026-12-02"), mk("Emergency", "2026-11-01"), mk("Urgent", "2026-12-01"), mk("Emergency", "2026-11-05")]);

@@ -183,3 +183,70 @@ describe("evidence", () => {
     expect(() => classifyRuleBased({ description: "x".repeat(2001) })).toThrow();
   });
 });
+
+// Regression cases from the December 2026 adversarial audit. Every case below
+// was a missed or mis-scoped hazard before the fix.
+describe("adversarial audit regressions", () => {
+  it.each([
+    "smel gas in kitchn near stove!!",
+    "i smell gass in the hallway",
+    "strong gas smel by the boiler room",
+    "Kitchen reeks of gas",
+    "carbon monoxid alarm keeps beeping",
+    "CO detecter going off",
+    "Carbon monoxide detector is beeping and I feel dizzy",
+    "my son is stuck in the elevater",
+    "outlet sparkin and smoking",
+  ])("treats the misspelled or reworded hazard %j as an Emergency", (text) => {
+    const c = classify(text);
+    expect(c.urgency).toBe("Emergency");
+    expect(c.requires_human_review).toBe(true);
+    expect(c.suggested_assignment).toBe("On-call Maintenance");
+  });
+
+  it("does not let a negation before a colon cancel the hazard after it", () => {
+    const c = classify("This is a test, not an emergency: the CO alarm is going off and my kids feel sick");
+    expect(c.urgency).toBe("Emergency");
+  });
+
+  it("keeps a low-battery chirp at Urgent rather than Emergency", () => {
+    expect(classify("CO detector chirping every minute, probably low battery").urgency).toBe("Urgent");
+  });
+
+  it("does not treat benign gas or carbon wording as an emergency", () => {
+    for (const text of ["The small gas stove burner clicks but lights eventually", "Gas bill seems high this month", "Please replace the carbon filter in the range hood"]) {
+      expect(classify(text).urgency).toBe("Routine");
+    }
+  });
+
+  it("sends a hazard word no rule understands to human review without raising urgency", () => {
+    const out = classifyRuleBased({ description: "Stove is gas and one knob is loose" });
+    expect(out.safety.unmatchedHazardTerms.map((u) => u.term)).toEqual(["gas"]);
+    expect(out.classification.urgency).toBe("Routine");
+    expect(out.classification.requires_human_review).toBe(true);
+    expect(out.classification.needs_clarification).toBe(true);
+    expect(classifyRuleBased({ description: "Gas bill seems high this month" }).safety.unmatchedHazardTerms).toEqual([]);
+  });
+
+  it("recognizes a blocked fire escape and a misspelled overflowing toilet", () => {
+    expect(classify("Fire escape window is stuck").urgency).toBe("Urgent");
+    const toilet = classify("toilit is clogd and overflowng");
+    expect(toilet.trade).toBe("Plumbing");
+    expect(toilet.urgency).toBe("Urgent");
+  });
+});
+
+describe("held-out evaluation set integrity", () => {
+  it("has unique ids and shares no text with the development set or the prompt examples", async () => {
+    const { HOLDOUT_CASES } = await import("../../src/data/holdoutCases");
+    const { EVALUATION_CASES } = await import("../../src/data/evaluationCases");
+    const { SYSTEM_PROMPT } = await import("../../src/lib/classification/prompt");
+    const ids = HOLDOUT_CASES.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const dev = new Set(EVALUATION_CASES.map((c) => c.description.toLowerCase()));
+    for (const c of HOLDOUT_CASES) {
+      expect(dev.has(c.description.toLowerCase())).toBe(false);
+      expect(SYSTEM_PROMPT.toLowerCase()).not.toContain(c.description.toLowerCase());
+    }
+  });
+});

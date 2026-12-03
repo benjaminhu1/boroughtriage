@@ -3,8 +3,49 @@
  * sees an API key; it only sends request text (and, on deployments, a shared
  * access token kept in memory).
  */
-import type { ClassificationOutcome } from "./classification/engine";
-import type { ClassificationInput } from "./classification/schema";
+import { type ClassificationOutcome, finalizeClassification, parseInput } from "./classification/engine.js";
+import { evaluateSafety } from "./classification/safety.js";
+import { type ClassificationInput, validateClassification } from "./classification/schema.js";
+import { unique } from "./classification/text.js";
+
+const LIVE_SOURCES = new Set(["claude-live", "rule-based-fallback"]);
+
+/**
+ * Never trust the server response on its own: check the source label and the
+ * schema, then re-run the deterministic safety layer in the browser. Safety can
+ * only escalate, so this is a no-op for a well-behaved server and a guard
+ * against a misconfigured or tampered one.
+ */
+export function verifyLiveOutcome(body: unknown, input: ClassificationInput): ClassificationOutcome {
+  if (!body || typeof body !== "object") throw new LiveClassificationError("The server returned an unexpected response.");
+  const outcome = body as Partial<ClassificationOutcome>;
+  if (typeof outcome.source !== "string" || !LIVE_SOURCES.has(outcome.source)) {
+    throw new LiveClassificationError("The server returned a result with an unexpected source label.");
+  }
+  const checked = validateClassification(outcome.classification);
+  if (!checked.ok) throw new LiveClassificationError("The server returned an invalid classification.");
+
+  const parsed = parseInput(input);
+  const safety = evaluateSafety(parsed);
+  const final = finalizeClassification(checked.data, parsed, safety);
+  const classification =
+    outcome.source === "rule-based-fallback" ? { ...final.classification, requires_human_review: true } : final.classification;
+  return {
+    classification,
+    source: outcome.source,
+    safety,
+    overrides: unique([...(Array.isArray(outcome.overrides) ? outcome.overrides.filter((o) => typeof o === "string") : []), ...final.overrides]),
+    disagreement: (typeof outcome.disagreement === "string" ? outcome.disagreement : null) ?? final.disagreement,
+    removedEvidence: unique([
+      ...(Array.isArray(outcome.removedEvidence) ? outcome.removedEvidence.filter((o) => typeof o === "string") : []),
+      ...final.removedEvidence,
+    ]),
+    signals: [],
+    model: outcome.source === "claude-live" && typeof outcome.model === "string" ? outcome.model.slice(0, 80) : undefined,
+    generatedAt: typeof outcome.generatedAt === "string" ? outcome.generatedAt : new Date().toISOString(),
+    notice: typeof outcome.notice === "string" ? outcome.notice : undefined,
+  };
+}
 
 export interface LiveStatus {
   liveEnabled: boolean;
@@ -59,10 +100,7 @@ export async function classifyLive(input: ClassificationInput, accessToken: stri
       const message = body && typeof body.message === "string" ? body.message : `Server responded with ${res.status}.`;
       throw new LiveClassificationError(message);
     }
-    if (!body || typeof body !== "object" || !("classification" in body)) {
-      throw new LiveClassificationError("The server returned an unexpected response.");
-    }
-    return body as ClassificationOutcome;
+    return verifyLiveOutcome(body, input);
   } catch (error) {
     if (error instanceof LiveClassificationError) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {

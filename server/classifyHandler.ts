@@ -26,6 +26,11 @@ export interface HandlerOptions {
   createParse?: (apiKey: string) => ParseFunction;
 }
 
+/** True for connections from this machine. Used by the local Vite server only. */
+export function isLoopback(address: string | undefined): boolean {
+  return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+}
+
 export const MAX_BODY_BYTES = 8 * 1024;
 export const ACCESS_TOKEN_HEADER = "x-boroughtriage-access-token";
 

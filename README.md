@@ -87,7 +87,7 @@ npx tsx scripts/run-claude-evaluation.ts --confirm-paid-api-calls
 
 Results below are from the runs listed. Re-run the commands to reproduce.
 
-- **Unit tests (Vitest):** 98 tests in 4 files, all passing. They cover:
+- **Unit tests (Vitest):** 122 tests in 4 files, all passing. They cover:
   - schema validation;
   - safety rules, including negation, hedging and stopped hazards;
   - the rule-based classifier;
@@ -96,7 +96,8 @@ Results below are from the runs listed. Re-run the commands to reproduce.
   - workflow rules;
   - storage recovery;
   - analytics;
-  - the Claude classifier and endpoint with a **mocked** SDK. These check request building, the single retry, no retry on auth or rate-limit errors, overrides and fallback. They say nothing about model accuracy.
+  - the Claude classifier and endpoint with a **mocked** SDK. These check request building, the single retry, no retry on auth or rate-limit errors, overrides and fallback. They also cover model and rule disagreement, malformed output and browser-side re-verification of server results. They say nothing about model accuracy.
+  - regression cases from the adversarial audit (see [docs/QA_AUDIT.md](docs/QA_AUDIT.md)).
 - **End-to-end (Playwright):** 17 tests, all passing, run against the production build in Microsoft Edge (`PLAYWRIGHT_CHANNEL=msedge`) on Windows. They cover:
   - inbox KPIs and priority order;
   - search, filters and sort;
@@ -120,14 +121,36 @@ Results below are from the runs listed. Re-run the commands to reproduce.
 
 ### Evaluation
 
-The evaluation set has 38 synthetic, hand-labeled requests in 8 categories: normal, emergency, negated hazard, ambiguous, typos, mixed issues, prompt injection and incomplete. Twelve are labeled emergencies. None appear among the prompt's few-shot examples.
+There are two synthetic, hand-labeled sets. Neither reuses the prompt's few-shot examples.
 
-| Classifier | Trade accuracy | Urgency accuracy | Emergency recall | Over-escalations |
-|---|---|---|---|---|
-| Rule-based | 92.1% (35/38) | 84.2% (32/38) | 91.7% (11/12) | 0 |
-| Claude | Not evaluated | Not evaluated | Not evaluated | Not evaluated |
+- **Development set** (38 cases, 12 emergencies). The rules were tuned while looking at it.
+- **Held-out set** (48 cases, 19 emergencies). Written on 2026-12-03 after the last rule change and scored once, with no tuning afterward.
 
-**Caveat:** I tuned the rule-based classifier while looking at this set, which raised it from 86.8% trade, 78.9% urgency and 10/12 recall on the first run. Treat these numbers as a development check, not an independent accuracy measure. The rules still miss heavy misspellings ("smel gas in kitchn" is classified Routine), which is a key reason the safety screen is backed by human review and why live Claude classification exists. No Claude evaluation has been run, because that needs paid API calls.
+Both are scored by `npm run eval:rules` (add `-- --holdout` for the second) and in the Classification Lab.
+
+| Classifier | Set | Trade accuracy | Urgency accuracy | Emergency recall | Missed emergencies | Over-escalations |
+|---|---|---|---|---|---|---|
+| Rule-based | Development | 97.4% (37/38) | 92.1% (35/38) | 100% (12/12) | 0 | 0 |
+| Rule-based | **Held-out** | 87.5% (42/48) | 75.0% (36/48) | **68.4% (13/19)** | **6** | 1 |
+| Claude | Either | Not evaluated | Not evaluated | Not evaluated | Not evaluated | Not evaluated |
+
+**Read the held-out row, not the development row.** The development numbers rose from 84.2% urgency and 11/12 recall before the December audit, partly because the audit fixed misspellings that also appear in that set.
+
+The six held-out emergencies the rules missed were:
+- "propane smell" (no rule for propane);
+- a CO monitor "flashing";
+- "lift stuck … w/ 2 ppl inside";
+- "reads 50" with no degree sign;
+- "somthing burning";
+- "radiator is cold and it's 52 degrees".
+
+Three of the six were still flagged for required review. Every request, flagged or not, waits for a person before any work order exists.
+
+The one over-escalation was "The CO alarm isn't going off …". The negation sits inside the matched phrase, which the negation check does not handle. It was found on the held-out set and deliberately left unfixed so the set stays held out.
+
+The same AI assistant wrote the rules and both label sets, so even the held-out set reflects the author's assumptions.
+
+No Claude evaluation has been run, because that needs paid API calls that were not authorized.
 
 ## Duplicate detection
 
@@ -146,11 +169,12 @@ src/
   state/                 WorkspaceContext (localStorage persistence, toasts, live status)
   lib/classification/    schema, safety rules, rule-based classifier, engine, Claude prompt
   lib/                   workflow, duplicates, analytics, evaluation, storage, API client
-  data/                  properties, 40 demo seeds, 38 evaluation cases, saved Claude results (empty)
+  data/                  properties, 40 demo seeds, 38 development + 48 held-out evaluation cases, saved Claude results (empty)
 server/                  live endpoint handler and Claude classifier (server-only)
 api/classify.ts          Vercel function
 tests/unit, tests/e2e    Vitest and Playwright
 docs/ARCHITECTURE.md     design notes
+docs/QA_AUDIT.md         adversarial audit findings and fixes
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the pipeline, the endpoint gates and the data model.
@@ -163,12 +187,15 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the pipeline, the endpoint 
 
 ## Limitations
 
-- All data is synthetic and lives in one browser's `localStorage`. There are no accounts, no multi-user state and no backend database.
-- Assignments, clarification requests and notifications are simulated. Nothing is sent to anyone.
-- The rule-based classifier is keyword-based. It handles negation and hedging but not heavy misspellings or unusual phrasing.
-- The evaluation set is small, synthetic and was used during development.
-- Live Claude inference has **not** been verified end to end in this repository, because no paid API call was made. The Claude integration is covered only by mocked tests.
-- The urgency policy is a demo policy, not a building code or legal standard.
+- **The rule-based screen misses emergencies.** On the held-out set it caught 13 of 19 (see [Evaluation](#evaluation)). Unseen misspellings, slang ("ppl", "w/"), unlisted hazards (propane) and temperatures without units get through. It is a first pass under human review, not a safety system.
+- **Negation inside a phrase** ("the CO alarm isn't going off") is not detected, so that case over-escalates.
+- **The hazard-word net trades precision for recall.** It sends harmless mentions ("gas stove", "carbon filter", "fire escape needs paint") to required review.
+- **Live Claude inference is unverified.** No paid API call has been made in this repository, so model accuracy, latency and prompt-injection resistance in the real model are unknown. The Claude path is covered only by mocked tests, which do prove that the deterministic safety layer overrides a model that under-rates a hazard.
+- **The access token is a minimal gate.** A shared token is not per-user authentication, rate limiting or a spending cap. A real deployment would need all three, plus a provider-side budget.
+- **Demo-scale data.** All data is synthetic and lives in one browser's `localStorage`. There are no accounts, no multi-user state and no backend database.
+- **Nothing is sent.** Assignments, clarification requests and notifications are simulated.
+- **Small evaluation sets.** Both sets are small, synthetic and written by the same author as the rules.
+- **Demo policy.** The urgency policy is not a building code or legal standard.
 
 ## How this was built
 

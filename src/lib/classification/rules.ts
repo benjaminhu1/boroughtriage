@@ -35,8 +35,8 @@ export const TRADE_KEYWORDS: Record<Exclude<Trade, "Other">, Keyword[]> = {
     kw(/\bdrip(?:s|ping|py)?\b/i),
     kw(/\bfaucets?\b/i),
     kw(/\bsinks?\b/i),
-    kw(/\btoilets?\b/i),
-    kw(/\bclog(?:s|ged)?\b/i),
+    kw(/\b(?:toilets?|toliets?|toilit|toilette?)\b/i),
+    kw(/\bclog(?:s|ged|gd|d)?\b/i),
     kw(/\bdrain(?:s|ing|ed)?\b/i),
     kw(/\bpipes?\b/i),
     kw(/\bshowers?\b/i),
@@ -45,7 +45,7 @@ export const TRADE_KEYWORDS: Record<Exclude<Trade, "Other">, Keyword[]> = {
     kw(/\bplumbing\b/i),
     kw(/\bwater pressure\b/i),
     kw(/\bbacked up\b|\bbacking up\b/i),
-    kw(/\boverflow(?:s|ing|ed)?\b/i),
+    kw(/\boverflo\w*\b/i),
     kw(/\bhot water\b/i),
     kw(/\bwater heater\b/i),
     kw(/\bflood(?:s|ing|ed)?\b/i),
@@ -54,7 +54,7 @@ export const TRADE_KEYWORDS: Record<Exclude<Trade, "Other">, Keyword[]> = {
   Electrical: [
     kw(/\boutlets?\b/i),
     kw(/\bsockets?\b/i),
-    kw(/\bspark(?:s|ing|ed|y)?\b/i),
+    kw(/\bspark(?:s|ing|in|ed|y)?\b/i),
     kw(/\bwir(?:e|es|ing)\b/i),
     kw(/\bbreakers?\b/i),
     kw(/\bcircuits?\b/i),
@@ -100,7 +100,8 @@ export const TRADE_KEYWORDS: Record<Exclude<Trade, "Other">, Keyword[]> = {
     kw(/\b(?:key ?fob|fob)\b/i),
     kw(/\bwon't lock\b|\bwill not lock\b/i),
   ],
-  Elevator: [kw(/\belevators?\b/i, 3), kw(/\blift\b/i)],
+  // Also matches misspellings such as "elevater" and "elavator".
+  Elevator: [kw(/\bel[ae]v\w{0,3}t[oe]rs?\b/i, 3), kw(/\blift\b/i)],
   "Pest Control": [
     kw(/\b(?:mice|mouse)\b/i),
     kw(/\brats?\b/i),
@@ -191,8 +192,9 @@ export const URGENT_RULES: OperationalRule[] = [
     label: "Significant plumbing blockage or overflow",
     trade: "Plumbing",
     patterns: [
-      /\b(?:toilet|sink|tub|shower|drain)s?\b[^.!?;,]{0,30}\b(?:overflow\w*|backed up|backing up|completely clogged|fully clogged|won't flush|will not flush|not flushing|doesn't flush)\b/i,
-      /\boverflow(?:s|ing|ed)\b/i,
+      /\b(?:toilet|toilit|toliet|sink|tub|shower|drain)s?\b[^.!?;,]{0,30}\b(?:overflo\w*|backed up|backing up|completely clogged|fully clogged|won't flush|will not flush|not flushing|doesn't flush)\b/i,
+      // overflows, overflowing, overflowed and misspellings like "overflowng"; not the noun "overflow".
+      /\boverfl\w*(?:s|ng|n|ed)\b/i,
     ],
   },
   { id: "SEWAGE", label: "Sewage backup", trade: "Plumbing", patterns: [/\bsew(?:age|er)\b/i] },
@@ -231,7 +233,7 @@ export const URGENT_RULES: OperationalRule[] = [
     label: "Elevator out of service",
     trade: "Elevator",
     patterns: [
-      /\b(?:elevator|lift)s?\b[^.!?;,]{0,30}\b(?:out of service|not working|isn't working|broken|stuck|stopped|down|won't move)\b/i,
+      /\b(?:el[ae]v\w{0,3}t[oe]r|lift)s?\b[^.!?;,]{0,30}\b(?:out of service|not working|isn't working|broke|broken|stuck|stopped|down|won't move)\b/i,
     ],
   },
   {

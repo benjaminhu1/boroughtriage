@@ -295,6 +295,11 @@ export function markAsDuplicate(request: MaintenanceRequest, originalId: string,
   if (request.classification.urgency === "Emergency" && request.reviewStatus !== "Approved") {
     return { ok: false, error: "Emergency requests must be reviewed before they can be closed as duplicates." };
   }
+  // A re-report can add a new hazard ("the leak is now near the outlet"), so a
+  // safety-flagged request also needs a reviewer before it is closed.
+  if (request.classification.safety_hazard && request.reviewStatus !== "Approved") {
+    return { ok: false, error: "Requests with a safety flag must be reviewed before they can be closed as duplicates." };
+  }
   const updated: MaintenanceRequest = {
     ...request,
     duplicateOf: originalId,

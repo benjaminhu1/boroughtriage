@@ -19,8 +19,13 @@ import {
 import { buildUserMessage, SYSTEM_PROMPT } from "../src/lib/classification/prompt.js";
 import { evaluateSafety } from "../src/lib/classification/safety.js";
 import {
+  type Classification,
   ClassificationSchema,
+  compareUrgency,
+  mostSevere,
   type ParsedClassificationInput,
+  URGENCIES,
+  type Urgency,
   validateClassification,
 } from "../src/lib/classification/schema.js";
 
@@ -67,11 +72,59 @@ export function createSdkParse(apiKey: string): ParseFunction {
   };
 }
 
-function fallback(input: ParsedClassificationInput, reason: string): ClassificationOutcome {
-  return classifyRuleBased(input, {
+function fallback(input: ParsedClassificationInput, reason: string, modelUrgency?: Urgency): ClassificationOutcome {
+  const outcome = classifyRuleBased(input, {
     source: "rule-based-fallback",
     notice: `Claude classification was unavailable (${reason}). This is a rule-based fallback and requires manual review.`,
   });
+  // A rejected model output can still carry the only emergency signal (for
+  // example a misspelled hazard the rules miss). Never let the fallback quietly
+  // land lower than the urgency the model proposed: escalate only, and say so.
+  if (modelUrgency && compareUrgency(modelUrgency, outcome.classification.urgency) < 0) {
+    const from = outcome.classification.urgency;
+    const c: Classification = { ...outcome.classification, urgency: modelUrgency, requires_human_review: true };
+    if (modelUrgency === "Emergency") c.suggested_assignment = "On-call Maintenance";
+    const note = `Urgency raised from ${from} to ${modelUrgency}: the rejected model output proposed ${modelUrgency}, and a fallback never lowers it.`;
+    return {
+      ...outcome,
+      classification: c,
+      overrides: [...outcome.overrides, note],
+      disagreement: `Rule-based fallback suggested ${from}; the rejected model output proposed ${modelUrgency}. The higher priority was kept.`,
+    };
+  }
+  return outcome;
+}
+
+/** Read a usable urgency from output that failed validation (case-insensitive, enum only). */
+export function salvageUrgency(output: unknown): Urgency | undefined {
+  if (!output || typeof output !== "object") return undefined;
+  const raw = (output as Record<string, unknown>).urgency;
+  if (typeof raw !== "string") return undefined;
+  return URGENCIES.find((u) => u.toLowerCase() === raw.trim().toLowerCase());
+}
+
+/**
+ * Fix consistency problems in a shape-valid output in the cautious direction
+ * instead of discarding it: an Emergency always gets human review, a missing
+ * clarifying question gets a generic one, and a repeated trade is dropped.
+ */
+export function repairConsistency(c: Classification): { classification: Classification; repairs: string[] } {
+  const repairs: string[] = [];
+  const next: Classification = { ...c, secondary_trades: [...c.secondary_trades], clarifying_questions: [...c.clarifying_questions] };
+  if (next.urgency === "Emergency" && !next.requires_human_review) {
+    next.requires_human_review = true;
+    repairs.push("Model returned an Emergency without human review; review was required.");
+  }
+  if (next.needs_clarification && next.clarifying_questions.length === 0) {
+    next.clarifying_questions = ["Please describe the problem in more detail."];
+    next.requires_human_review = true;
+    repairs.push("Model asked for clarification without a question; a generic question was added.");
+  }
+  if (next.secondary_trades.includes(next.trade)) {
+    next.secondary_trades = next.secondary_trades.filter((t) => t !== next.trade);
+    repairs.push("Model repeated the primary trade in secondary trades; the duplicate was removed.");
+  }
+  return { classification: next, repairs };
 }
 
 /** Describe an SDK error without echoing request content or credentials. */
@@ -95,6 +148,12 @@ export async function classifyWithClaude(
   const safety = evaluateSafety(input);
   const params = buildRequestParams(input, deps.model);
   let lastProblem = "unknown";
+  // The most severe urgency any rejected output proposed (escalation only).
+  let rejectedUrgency: Urgency | undefined;
+  const noteRejected = (output: unknown) => {
+    const u = salvageUrgency(output);
+    if (u) rejectedUrgency = rejectedUrgency ? mostSevere(rejectedUrgency, u) : u;
+  };
 
   // At most two attempts, and the second only for malformed/truncated output.
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -105,7 +164,7 @@ export async function classifyWithClaude(
       const { reason, retryable } = describeProviderError(error);
       if (!retryable) {
         log(`provider failure: ${reason}`);
-        return fallback(input, reason);
+        return fallback(input, reason, rejectedUrgency);
       }
       lastProblem = reason;
       continue;
@@ -113,22 +172,37 @@ export async function classifyWithClaude(
 
     if (response.stop_reason === "refusal") {
       log("model declined the request");
-      return fallback(input, "the model declined to classify this request");
+      return fallback(input, "the model declined to classify this request", rejectedUrgency);
     }
     if (response.stop_reason === "max_tokens") {
       lastProblem = "output was truncated";
+      noteRejected(response.parsed_output);
       continue;
     }
 
-    const checked = validateClassification(response.parsed_output);
+    // Shape first; cross-field problems are repaired cautiously rather than
+    // discarded, so a correct Emergency is not lost over a missing flag.
+    const shape = ClassificationSchema.safeParse(response.parsed_output);
+    if (!shape.success) {
+      lastProblem = `schema validation failed: ${shape.error.issues
+        .slice(0, 3)
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+        .join("; ")}`;
+      noteRejected(response.parsed_output);
+      continue;
+    }
+    const { classification: repaired, repairs } = repairConsistency(shape.data);
+    const checked = validateClassification(repaired);
     if (!checked.ok) {
       lastProblem = `schema validation failed: ${checked.errors.slice(0, 3).join("; ")}`;
+      noteRejected(response.parsed_output);
       continue;
     }
 
     const final = finalizeClassification(checked.data, input, safety);
     return {
       ...final,
+      overrides: [...repairs, ...final.overrides],
       source: "claude-live",
       safety,
       signals: [],
@@ -138,5 +212,5 @@ export async function classifyWithClaude(
   }
 
   log(`malformed output after retry: ${lastProblem}`);
-  return fallback(input, `malformed output after one retry: ${lastProblem}`);
+  return fallback(input, `malformed output after one retry: ${lastProblem}`, rejectedUrgency);
 }

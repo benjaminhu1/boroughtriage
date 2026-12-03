@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
+import { isLoopback } from "./server/classifyHandler";
 
 /**
  * Serves /api/classify from the same handler the Vercel function uses, so the
@@ -32,14 +33,19 @@ function localApi(mode: string): Plugin {
       const mod = devServer
         ? ((await devServer.ssrLoadModule("/server/classifyHandler.ts")) as typeof import("./server/classifyHandler"))
         : await import("./server/classifyHandler");
-      const response = await mod.handleClassify(request, env, { isLocalDev: true });
+      // The access-token exemption applies only to requests from this machine.
+      // `vite --host` or `vite preview --host` exposes the server to the network,
+      // and those requests must present the token like a deployment would.
+      const response = await mod.handleClassify(request, env, { isLocalDev: isLoopback(req.socket.remoteAddress) });
       res.statusCode = response.status;
       response.headers.forEach((value, key) => res.setHeader(key, value));
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (error) {
+      // Log locally; never echo internal error text to the client.
+      console.error("[classify] local API error:", error instanceof Error ? error.name : "unknown");
       res.statusCode = 500;
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify({ error: "server_error", message: error instanceof Error ? error.message : "Unknown error" }));
+      res.end(JSON.stringify({ error: "server_error", message: "The classification server hit an internal error." }));
     }
   }
 

@@ -54,10 +54,14 @@ export const SAFETY_RULES: SafetyRule[] = [
     level: "Emergency",
     trade: "HVAC",
     escalateWhenSpeculative: true,
+    // Tolerates the common misspellings seen in resident messages ("smel gas",
+    // "gass smell", "gas odour") and other smell verbs ("reeks of gas").
     patterns: [
-      /\bsmell(?:s|ing|ed)?\s+(?:like\s+|of\s+)?(?:natural\s+)?gas\b/i,
-      /\bgas\s+(?:smell|odou?r|leak(?:ing)?)\b/i,
-      /\bgas\b[^.!?;]{0,30}\b(?:smell|odou?r)/i,
+      /\bsmel{1,2}(?:s|ing|ed|t|y)?\s+(?:like\s+|of\s+)?(?:natural\s+)?gas{1,2}(?:y)?\b/i,
+      /\b(?:reeks?|reeking|stinks?|stinking|odou?rs?|fumes?|whiff)\s+(?:like\s+|of\s+)?(?:natural\s+)?gas{1,2}\b/i,
+      /\bgas{1,2}\s+(?:smel{1,2}\w*|odou?r|leak\w*|fumes?)\b/i,
+      /\bgas{1,2}\b[^.!?;:]{0,30}\b(?:smel{1,2}|odou?r|stinks?|reeks?)/i,
+      /\bsmells?\s+gassy\b/i,
       /\brotten[- ]eggs?\b/i,
       /\bhissing\b[^.!?;]{0,30}\b(?:gas|stove|pipe)\b/i,
     ],
@@ -70,9 +74,17 @@ export const SAFETY_RULES: SafetyRule[] = [
     level: "Emergency",
     trade: "HVAC",
     escalateWhenSpeculative: true,
+    // Beeping counts as sounding (a person cannot reliably tell an alarm from a
+    // fault beep); a low-battery "chirp" alone does not match and stays Urgent
+    // through FIRE_SAFETY_EQUIPMENT.
     patterns: [
-      /\b(?:carbon monoxide|co)\s+(?:alarm|detector)s?\b[^.!?;]{0,30}\b(?:going off|went off|sounding|alarming|keeps? beeping)/i,
+      /\b(?:carbon\s+mono\w*|co(?!-))\s+(?:alarms?|detec\w*|monitors?)\b[^.!?;:]{0,30}\b(?:going off|goes off|went off|sounding|sounded|alarming|beep\w*|ringing|screaming|blaring)/i,
+      // CO mentioned together with poisoning symptoms.
+      /\b(?:carbon\s+mono\w*|co(?!-)\s+(?:alarms?|detec\w*))\b[^.!?]{0,60}\b(?:dizz\w*|headaches?|nause\w*|vomit\w*|light-?headed|passed out|faint\w*|feel(?:s|ing)? sick)/i,
+      // Any other mention of carbon monoxide itself (not just the detector).
+      /\bcarbon\s+mono\w*\b(?!\s+(?:detectors?|alarms?|monitors?))/i,
     ],
+    question: "Has everyone left the unit, and are any residents feeling dizzy, nauseous or unwell?",
   },
   {
     id: "FIRE_SMOKE",
@@ -99,7 +111,7 @@ export const SAFETY_RULES: SafetyRule[] = [
     trade: "Electrical",
     contextFlag: "electricalSparking",
     patterns: [
-      /\bspark(?:s|ing|ed|y)?\b/i,
+      /\bspark(?:s|ing|in|ed|y)?\b/i,
       /\barcing\b/i,
       /\bexposed\s+(?:live\s+)?(?:electrical\s+)?wir(?:e|es|ing)\b/i,
       /\blive\s+wires?\b/i,
@@ -159,8 +171,9 @@ export const SAFETY_RULES: SafetyRule[] = [
     trade: "Elevator",
     escalateWhenSpeculative: true,
     patterns: [
-      /\b(?:someone|somebody|person|people|i am|i'm|we are|we're|my \w+|resident|residents|child|kid|neighbou?r)\b[^.!?;]{0,30}\b(?:stuck|trapped)\b[^.!?;]{0,30}\b(?:elevator|lift)\b/i,
-      /\b(?:elevator|lift)\b[^.!?;]{0,40}\b(?:with|has)\s+(?:someone|somebody|people|a person|residents?|my \w+)\s+(?:inside|in it|trapped|stuck)/i,
+      // "el[ae]v\w{0,3}t[oe]r" also matches common misspellings: elevater, elavator, elevtor.
+      /\b(?:someone|somebody|person|people|i am|i'm|im|we are|we're|my \w+|resident|residents|child|kid|neighbou?r)\b[^.!?;]{0,30}\b(?:stuck|trapped|trappd)\b[^.!?;]{0,30}\b(?:el[ae]v\w{0,3}t[oe]rs?|lifts?)\b/i,
+      /\b(?:el[ae]v\w{0,3}t[oe]rs?|lifts?)\b[^.!?;]{0,40}\b(?:with|has)\s+(?:someone|somebody|people|a person|residents?|my \w+)\s+(?:inside|in it|trapped|stuck)/i,
     ],
   },
   {
@@ -190,7 +203,11 @@ export const SAFETY_RULES: SafetyRule[] = [
     hazardType: "Fire-safety equipment not confirmed working",
     level: "Urgent",
     trade: "General Maintenance",
-    patterns: [/\b(?:smoke|carbon monoxide|co|fire)\s+(?:detectors?|alarms?)\b/i],
+    patterns: [
+      /\b(?:smoke|carbon\s+mono\w*|co(?!-)|fire)\s+(?:detec\w*|alarms?)\b/i,
+      // A blocked or stuck fire exit is an egress hazard.
+      /\bfire\s+(?:escapes?|exits?|doors?|stairs?)\b[^.!?;:]{0,40}\b(?:stuck|blocked|jammed|locked|chained|won'?t open|will not open|can'?t open|broken)/i,
+    ],
     question: "Is the detector currently working when tested, or is it chirping or silent?",
   },
 ];
@@ -225,9 +242,25 @@ export interface NegatedMention {
   evidence: string;
 }
 
+/** A hazard word that no rule could interpret (e.g. "gas" with an unusual verb). */
+export interface UnmatchedHazardTerm {
+  term: string;
+  evidence: string;
+}
+
+/**
+ * Safety net for phrasing the patterns do not cover. When no rule fired or was
+ * negated but the text still contains one of these words, the request is sent to
+ * human review with a question. It never raises urgency on its own.
+ */
+const HAZARD_TERMS =
+  /\b(?:gas{1,2}(?!\s+(?:bill|company|station|prices?))|carbon|monox\w*|smok\w*|fire|flames?|spark(?!l)\w*|shock\w*|electrocut\w*|trapp?e?d|collaps\w*|flood\w*)\b/i;
+
 export interface SafetyReport {
   triggered: TriggeredSafetyRule[];
   negated: NegatedMention[];
+  /** Hazard words found when no rule fired; they only force human review. */
+  unmatchedHazardTerms: UnmatchedHazardTerm[];
   /** The lowest urgency any classifier may assign. Routine means "no floor". */
   minimumUrgency: Urgency;
   safetyHazard: boolean;
@@ -338,7 +371,14 @@ export function evaluateSafety(input: ParsedClassificationInput): SafetyReport {
     });
   }
 
-  return summarize(triggered, negated);
+  // Safety net: a hazard word the rules could not interpret goes to a person.
+  const unmatched: UnmatchedHazardTerm[] = [];
+  if (triggered.length === 0 && negated.length === 0) {
+    const hit = findMatches(text, HAZARD_TERMS).find((m) => !m.negated);
+    if (hit) unmatched.push({ term: hit.match, evidence: toEvidence(hit.clause) });
+  }
+
+  return summarize(triggered, negated, unmatched);
 }
 
 function toTriggered(rule: SafetyRule, clause: string, speculative: boolean, ceased: boolean): TriggeredSafetyRule {
@@ -360,24 +400,29 @@ function toTriggered(rule: SafetyRule, clause: string, speculative: boolean, cea
   };
 }
 
-function summarize(triggered: TriggeredSafetyRule[], negated: NegatedMention[]): SafetyReport {
+export const UNMATCHED_HAZARD_QUESTION =
+  "The request mentions a possible hazard the rules could not interpret. Is there any gas odor, smoke, sparking, flooding or person in danger right now?";
+
+function summarize(triggered: TriggeredSafetyRule[], negated: NegatedMention[], unmatched: UnmatchedHazardTerm[] = []): SafetyReport {
   const minimumUrgency = triggered.reduce<Urgency>((acc, t) => mostSevere(acc, t.level), "Routine");
   const emergencyRules = triggered.filter((t) => t.level === "Emergency");
   const possibleEmergency =
     emergencyRules.length > 0 || triggered.some((t) => t.speculative || t.ceased);
-  const questions = unique(
-    triggered
+  const questions = unique([
+    ...triggered
       .filter((t) => t.speculative || t.ceased || t.level === "Urgent")
       .map((t) => t.question)
       .filter((q): q is string => Boolean(q)),
-  );
+    ...(unmatched.length > 0 ? [UNMATCHED_HAZARD_QUESTION] : []),
+  ]);
   return {
     triggered,
     negated,
+    unmatchedHazardTerms: unmatched,
     minimumUrgency,
     safetyHazard: emergencyRules.length > 0 || triggered.some((t) => t.ruleId === "FIRE_SAFETY_EQUIPMENT" || t.ruleId === "STRUCTURAL_CONCERN"),
     hazardTypes: unique(triggered.map((t) => t.hazardType)).slice(0, 5),
-    requiresHumanReview: triggered.length > 0,
+    requiresHumanReview: triggered.length > 0 || unmatched.length > 0,
     possibleEmergency,
     questions,
   };
@@ -436,8 +481,14 @@ export function applySafetyOverrides(classification: Classification, report: Saf
 
   // Speculative or stopped hazards need a human to ask follow-up questions.
   const followUps = report.triggered.filter((t) => t.speculative || t.ceased);
-  if (followUps.length > 0) {
-    if (!c.needs_clarification) overrides.push("Clarification flagged: a hazard was described as possible or recently stopped.");
+  const unmatched = report.unmatchedHazardTerms ?? [];
+  if (unmatched.length > 0) {
+    overrides.push(`Clarification flagged: the request mentions "${unmatched[0].term}" but no safety rule could interpret it.`);
+  }
+  if (followUps.length > 0 || unmatched.length > 0) {
+    if (!c.needs_clarification && followUps.length > 0) {
+      overrides.push("Clarification flagged: a hazard was described as possible or recently stopped.");
+    }
     c.needs_clarification = true;
     for (const q of report.questions) {
       if (!c.clarifying_questions.includes(q) && c.clarifying_questions.length < 4) c.clarifying_questions.push(q);

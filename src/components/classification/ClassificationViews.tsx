@@ -122,11 +122,23 @@ export function ClarifyingQuestions({ c }: { c: Classification }) {
  * matched text stays readable on a phone.
  */
 export function SafetyRulesTable({ safety }: { safety: SafetyReport }) {
-  if (safety.triggered.length === 0 && safety.negated.length === 0) {
+  const unmatched = safety.unmatchedHazardTerms ?? [];
+  if (safety.triggered.length === 0 && safety.negated.length === 0 && unmatched.length === 0) {
     return <p className="text-[13px] text-muted">No deterministic safety rule matched. That does not mean the situation is safe.</p>;
   }
   return (
     <ul className="divide-y divide-line-soft overflow-hidden rounded-md border border-line text-[13px]">
+      {unmatched.map((u) => (
+        <li key={`term-${u.term}`} className="px-3 py-2" data-testid="unmatched-hazard-term">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="font-medium">
+              Hazard word without a matching rule <span className="ml-1 text-xs font-normal text-muted">“{u.term}”</span>
+            </span>
+            <span className="text-xs text-urgent">Human review required</span>
+          </div>
+          <p className="mt-0.5 text-muted">“{u.evidence}”</p>
+        </li>
+      ))}
       {safety.triggered.map((t) => (
         <li key={t.ruleId} className="px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

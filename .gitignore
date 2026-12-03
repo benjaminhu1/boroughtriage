@@ -1,0 +1,22 @@
+# dependencies and build output
+node_modules/
+dist/
+.vercel/
+
+# local environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# test artifacts
+test-results/
+playwright-report/
+coverage/
+
+# personal notes kept out of the public repo
+PROJECT_WALKTHROUGH.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log

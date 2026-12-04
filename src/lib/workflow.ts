@@ -74,7 +74,7 @@ export function createRequest(fields: NewRequestFields, outcome: ClassificationO
   };
   const entries: NewActivity[] = [
     { actor: "Resident", action: "Request submitted" },
-    { actor: "System", action: `Classified as ${c.urgency} · ${c.trade}`, note: outcome.notice },
+    { actor: "System", action: `Classified as ${c.urgency}, ${c.trade}`, note: outcome.notice },
   ];
   if (outcome.overrides.length > 0) {
     entries.push({ actor: "System", action: "Safety rules adjusted the suggestion", note: outcome.overrides.join(" ") });
@@ -95,7 +95,7 @@ export function approveClassification(request: MaintenanceRequest, now: string):
   return {
     ok: true,
     request: withActivity(updated, now, [
-      { actor: "Reviewer", action: "Classification approved", note: `${request.classification.urgency} · ${request.classification.trade}` },
+      { actor: "Reviewer", action: "Classification approved", note: `${request.classification.urgency}, ${request.classification.trade}` },
       ...(request.status === "Awaiting Review" ? [{ actor: "Reviewer" as const, action: "Status changed", from: "Awaiting Review", to: "Approved" }] : []),
     ]),
   };
@@ -168,7 +168,7 @@ export function editClassification(
       note: request.safetyWarning ?? EMERGENCY_NOTICE,
     });
   }
-  entries.push({ actor: "Reviewer", action: "Classification approved", note: `${next.urgency} · ${next.trade}` });
+  entries.push({ actor: "Reviewer", action: "Classification approved", note: `${next.urgency}, ${next.trade}` });
 
   const updated: MaintenanceRequest = {
     ...request,

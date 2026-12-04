@@ -32,8 +32,8 @@ export function ModeSelector({ mode, onChange, name }: { mode: ClassifierMode; o
           <label
             key={o.value}
             className={cn(
-              "flex cursor-pointer gap-2.5 rounded-md border px-3 py-2.5",
-              mode === o.value ? "border-accent bg-accent-soft" : "border-line hover:border-[#cbd3dc]",
+              "flex cursor-pointer gap-2.5 rounded-xl border px-3 py-2.5",
+              mode === o.value ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong",
               o.disabled && "cursor-not-allowed opacity-60",
             )}
           >

@@ -9,7 +9,7 @@ import { cn, inputClass, Select, textareaClass } from "../ui/primitives";
 
 export function EmergencyBanner({ message = EMERGENCY_NOTICE, preserved }: { message?: string; preserved?: boolean }) {
   return (
-    <div role="alert" className="flex gap-2.5 rounded-md border border-[#e8c5c5] bg-emergency-soft px-3 py-2.5 text-[13px] text-[#8e2f2f]">
+    <div role="alert" className="flex gap-2.5 rounded-xl border border-emergency-line bg-emergency-soft px-3 py-2.5 text-[13px] text-emergency-ink">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-emergency" aria-hidden />
       <div>
         {preserved && <p className="mb-0.5 font-medium">Original safety warning (preserved after reviewer downgrade)</p>}
@@ -75,7 +75,7 @@ export function Rationale({ c, overrides, disagreement, removedEvidence }: { c: 
         </div>
       )}
       {disagreement && (
-        <p className="rounded-md border border-[#ead7bf] bg-urgent-soft px-3 py-2 text-[13px] text-urgent">
+        <p className="rounded-xl border border-urgent-line bg-urgent-soft px-3 py-2 text-[13px] text-urgent">
           <span className="font-medium">Classifier disagreement: </span>
           {disagreement}
         </p>
@@ -127,7 +127,7 @@ export function SafetyRulesTable({ safety }: { safety: SafetyReport }) {
     return <p className="text-[13px] text-muted">No deterministic safety rule matched. That does not mean the situation is safe.</p>;
   }
   return (
-    <ul className="divide-y divide-line-soft overflow-hidden rounded-md border border-line text-[13px]">
+    <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line text-[13px]">
       {unmatched.map((u) => (
         <li key={`term-${u.term}`} className="px-3 py-2" data-testid="unmatched-hazard-term">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -230,8 +230,8 @@ export function ClassificationEditor({
               <label
                 key={t}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-xs",
-                  checked ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:border-[#cbd3dc]",
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
+                  checked ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:border-line-strong",
                 )}
               >
                 <input
@@ -262,7 +262,7 @@ export function ClassificationEditor({
           onChange={(e) => onReasonChange(e.target.value)}
           rows={2}
           maxLength={500}
-          className={cn(inputClass, textareaClass, downgradingEmergency && reason.trim().length < 10 && "border-[#e3b4b4]")}
+          className={cn(inputClass, textareaClass, downgradingEmergency && reason.trim().length < 10 && "border-emergency-line")}
           placeholder={downgradingEmergency ? "What did you confirm that makes this less urgent?" : "Why was the classification changed?"}
         />
         {downgradingEmergency && (

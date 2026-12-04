@@ -52,7 +52,7 @@ function DecisionTrail({ request }: { request: MaintenanceRequest }) {
     { label: "Resident request", detail: `Submitted ${formatDateTime(request.submittedAt)}`, state: "done" as const },
     {
       label: "Classifier suggestion",
-      detail: `${original.urgency} · ${original.trade}`,
+      detail: `${original.urgency}, ${original.trade}`,
       extra: <SourceLabel source={request.classificationSource} model={request.classificationModel} />,
       state: "done" as const,
     },
@@ -80,25 +80,28 @@ function DecisionTrail({ request }: { request: MaintenanceRequest }) {
     },
   ];
   return (
-    <ol className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4" aria-label="Decision trail">
+    <ol className="grid gap-y-4 sm:grid-cols-4" aria-label="Decision trail">
       {steps.map((s, i) => (
-        <li key={s.label} className="bg-surface px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-muted">
+        <li key={s.label} className="relative min-w-0 pr-3">
+          {/* The rail: each step's marker sits on a line that runs to the next step. */}
+          <div className="flex items-center" aria-hidden>
             <span
               className={cn(
-                "flex size-4 items-center justify-center rounded-full text-[10px] font-semibold",
-                s.state === "done" && "bg-resolved-soft text-resolved",
-                s.state === "pending" && "bg-accent-soft text-accent ring-1 ring-accent/40",
-                s.state === "flag" && "bg-urgent-soft text-urgent",
+                "relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full text-[10.5px] font-semibold tabular-nums",
+                s.state === "done" && "bg-resolved text-surface",
+                s.state === "pending" && "bg-surface text-accent ring-2 ring-accent",
+                s.state === "flag" && "bg-urgent text-surface",
               )}
-              aria-hidden
             >
-              {i + 1}
+              {s.state === "done" ? <Check className="size-3" strokeWidth={3} /> : i + 1}
             </span>
-            {s.label}
+            {i < steps.length - 1 && (
+              <span className={cn("ml-1.5 h-px flex-1 max-sm:hidden", s.state === "done" ? "bg-resolved/50" : "border-t border-dashed border-line-strong")} />
+            )}
           </div>
-          <p className={cn("mt-1 text-[13px]", s.state === "pending" ? "font-medium text-accent" : "text-ink")}>{s.detail}</p>
-          {s.extra && <div className="mt-1">{s.extra}</div>}
+          <p className="mt-2 text-[12px] text-muted">{s.label}</p>
+          <p className={cn("mt-0.5 text-[13px] leading-snug", s.state === "pending" ? "font-medium text-accent" : "text-ink")}>{s.detail}</p>
+          {s.extra && <div className="mt-1.5">{s.extra}</div>}
         </li>
       ))}
     </ol>
@@ -149,7 +152,7 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
           <StatusBadge status={request.status} />
           {request.needsClarification && !resolved && <FlagBadge tone="warning">Needs clarification</FlagBadge>}
           {request.duplicateReview && <FlagBadge tone="warning">Potential duplicate</FlagBadge>}
-          {request.workOrder && <FlagBadge>{request.workOrder.id}{request.workOrder.assignedTeam ? ` · ${request.workOrder.assignedTeam}` : ""}</FlagBadge>}
+          {request.workOrder && <FlagBadge>{request.workOrder.id}{request.workOrder.assignedTeam ? `, ${request.workOrder.assignedTeam}` : ""}</FlagBadge>}
         </div>
         <h2 id="request-title" className="mt-2 text-[17px] leading-snug font-semibold tracking-[-0.01em]">
           {request.title}
@@ -205,7 +208,7 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
       </div>
 
       <Section title="Original resident description">
-        <blockquote className="rounded-md bg-canvas px-3 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap">{request.description}</blockquote>
+        <blockquote className="rounded-[10px] bg-mist/60 px-3 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap">{request.description}</blockquote>
         {Object.values(request.context).some(Boolean) && (
           <p className="mt-2 text-xs text-muted">
             Resident also indicated:{" "}
@@ -279,7 +282,7 @@ export function RequestDetail({ request, onBack }: { request: MaintenanceRequest
           <p className="text-[13px] text-muted">No similar requests from this unit in the last 14 days.</p>
         ) : (
           <>
-            <ul className="divide-y divide-line-soft rounded-md border border-line">
+            <ul className="divide-y divide-line-soft rounded-[10px] border border-line">
               {duplicates.map((d) => (
                 <li key={d.requestId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[13px]">
                   <Link to={`/inbox/${d.requestId}`} className="min-w-0 font-medium text-accent hover:underline">
@@ -399,7 +402,7 @@ function ClarifyDialog({ open, onClose, request }: { open: boolean; onClose: () 
       }
     >
       {request.classification.urgency === "Emergency" && (
-        <p className="mb-3 rounded-md border border-[#e8c5c5] bg-emergency-soft px-3 py-2 text-[13px] text-[#8e2f2f]">
+        <p className="mb-3 rounded-[10px] border border-emergency-line bg-emergency-soft px-3 py-2 text-[13px] text-emergency-ink">
           Do not wait for answers before handling a possible emergency. Clarification runs alongside review.
         </p>
       )}
@@ -507,7 +510,7 @@ function DuplicateDialog({ open, onClose, request, suggestions }: { open: boolea
             const r = requests.find((x) => x.id === id);
             return (
               <option key={id} value={id}>
-                {id} · {r?.title} {suggestions.includes(id) ? "(similar text)" : ""}
+                {id}: {r?.title} {suggestions.includes(id) ? "(similar text)" : ""}
               </option>
             );
           })}

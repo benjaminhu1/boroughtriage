@@ -56,12 +56,16 @@ export interface AnalyticsKpis {
   outstanding: number;
 }
 
-export function analyticsKpis(requests: MaintenanceRequest[]): AnalyticsKpis {
-  // Requests closed as duplicates were not "resolved" by any work, so they are excluded.
-  const durations = requests
+/** Hours to resolve each resolved request. Requests closed as duplicates were not "resolved" by any work, so they are excluded. */
+export function resolutionDurations(requests: MaintenanceRequest[]): number[] {
+  return requests
     .filter((r) => !r.duplicateOf)
     .map(resolutionHours)
     .filter((h): h is number => h !== null);
+}
+
+export function analyticsKpis(requests: MaintenanceRequest[]): AnalyticsKpis {
+  const durations = resolutionDurations(requests);
   return {
     total: requests.length,
     emergencyRate: requests.length === 0 ? null : requests.filter((r) => r.classification.urgency === "Emergency").length / requests.length,
@@ -119,4 +123,30 @@ export function requestsByWeek(requests: MaintenanceRequest[]): WeeklyRow[] {
     buckets.get(key)![r.classification.urgency] += 1;
   }
   return [...buckets.values()].sort((a, b) => a.week.localeCompare(b.week));
+}
+
+export interface PropertyWeekRow {
+  id: string;
+  name: string;
+  /** One entry per week in `weeks`, in the same order. */
+  cells: WeeklyRow[];
+  total: number;
+}
+
+/**
+ * Requests per building per week, on one shared set of weeks (every week in
+ * which any request in `requests` arrived), so the rows line up as a grid.
+ * Weeks a building had no requests are zero-filled, never dropped.
+ */
+export function weeklyByProperty(
+  requests: MaintenanceRequest[],
+  properties: { id: string; name: string }[],
+): { weeks: WeeklyRow[]; rows: PropertyWeekRow[] } {
+  const weeks = requestsByWeek(requests);
+  const rows = properties.map((p) => {
+    const own = new Map(requestsByWeek(requests.filter((r) => r.propertyId === p.id)).map((w) => [w.week, w]));
+    const cells = weeks.map((w) => own.get(w.week) ?? { week: w.week, label: w.label, Emergency: 0, Urgent: 0, Routine: 0 });
+    return { id: p.id, name: p.name, cells, total: cells.reduce((a, c) => a + c.Emergency + c.Urgent + c.Routine, 0) };
+  });
+  return { weeks, rows };
 }

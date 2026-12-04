@@ -46,8 +46,8 @@ export function RequestList({
               onClick={() => onSelect(r.id)}
               aria-current={selected ? "true" : undefined}
               className={cn(
-                "group relative flex w-full gap-2.5 py-2.5 pr-3 pl-4 text-left transition-colors",
-                selected ? "bg-accent-soft" : "hover:bg-canvas",
+                "group relative flex w-full gap-3 py-3 pr-4 pl-4 text-left transition-colors",
+                selected ? "bg-accent-soft" : "hover:bg-mist/60",
               )}
             >
               {/* Only emergencies get an edge: the one loud cue in an otherwise calm list. */}
@@ -61,21 +61,21 @@ export function RequestList({
                 <div className="mt-1 flex items-center gap-2 text-xs text-muted">
                   <span className="min-w-0 truncate">
                     <span className="tabular-nums">{r.id}</span>
-                    <span aria-hidden className="mx-1.5 text-[#c3ccd6]">/</span>
+                    <span aria-hidden className="mx-1.5 text-faint">/</span>
                     {propertyName(r.propertyId)} {r.unit}
-                    <span aria-hidden className="mx-1.5 text-[#c3ccd6]">/</span>
+                    <span aria-hidden className="mx-1.5 text-faint">/</span>
                     {r.classification.trade}
                   </span>
                   <span className="ml-auto flex shrink-0 items-center gap-2">
                     {r.needsClarification && r.status !== "Resolved" && (
                       <span className="inline-flex text-urgent" title="Needs clarification">
-                        <HelpCircle className="size-3.5" aria-hidden />
+                        <HelpCircle className="size-3.5" strokeWidth={1.75} aria-hidden />
                         <span className="sr-only">Needs clarification</span>
                       </span>
                     )}
                     {r.duplicateReview && (
                       <span className="inline-flex text-urgent" title="Potential duplicate">
-                        <Copy className="size-3.5" aria-hidden />
+                        <Copy className="size-3.5" strokeWidth={1.75} aria-hidden />
                         <span className="sr-only">Potential duplicate</span>
                       </span>
                     )}

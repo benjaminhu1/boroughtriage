@@ -1,7 +1,5 @@
 # BoroughTriage
 
-**Every request, the right priority.**
-
 BoroughTriage is a maintenance inbox for residential property management. It suggests a trade and an urgency for each resident request, screens it for safety hazards and flags likely duplicates. A person still makes every decision.
 
 **[Live demo](https://boroughtriage.vercel.app)**. The public demo uses rule-based classification only. It needs no API key, and live Claude classification is turned off.
@@ -42,7 +40,7 @@ Every result is labeled with its source: rule-based, live Claude, rule-based fal
 
 ## Tech stack
 
-React 19, TypeScript, Vite, Tailwind CSS, Zod, Recharts and React Router. The optional server function uses the Anthropic TypeScript SDK. Tests use Vitest and Playwright, and the site is deployed on Vercel.
+React 19, TypeScript, Vite, Tailwind CSS, Zod, Recharts and React Router, with the Instrument Sans typeface (SIL Open Font License). The optional server function uses the Anthropic TypeScript SDK. Tests use Vitest and Playwright, and the site is deployed on Vercel.
 
 ## Getting started
 

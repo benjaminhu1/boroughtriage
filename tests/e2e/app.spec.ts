@@ -6,7 +6,7 @@ test("1. inbox loads demo data with live KPIs and emergencies first", async ({ p
   await page.goto("/");
   await expect(page).toHaveURL(/\/inbox$/);
   await expect(page.getByRole("heading", { name: "Maintenance inbox" })).toBeVisible();
-  await expect(page.getByText("Review, prioritize and organize incoming maintenance requests.")).toBeVisible();
+  await expect(page.getByText("40 requests across 6 buildings, highest priority first")).toBeVisible();
   await expect(page.getByTestId("demo-indicator")).toBeVisible();
 
   await expect(page.getByTestId("kpi-open-requests")).toHaveText("21");

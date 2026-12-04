@@ -1,50 +1,72 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Every color has a light and a dark value (light-dark), and
+ * dark mode follows the operating system. The page is a cool grey with white
+ * panels; color is kept for the things a coordinator must notice: urgency,
+ * review state and the one accent for actions and selection.
+ */
 @theme {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --color-sidebar: #182532;
-  --color-sidebar-hover: #213244;
-  --color-sidebar-active: #2a3d52;
-  --color-sidebar-text: #b8c4d1;
-  --color-accent: #284966;
-  --color-accent-hover: #1f3a52;
-  --color-accent-soft: #e8eef4;
-  --color-canvas: #f8f9fb;
-  --color-surface: #ffffff;
-  --color-ink: #223345;
-  --color-muted: #718093;
-  --color-line: #dfe4ea;
-  --color-line-soft: #eef1f4;
+  --color-canvas: light-dark(#f4f5f7, #0e1014);
+  --color-surface: light-dark(#ffffff, #16191f);
+  --color-mist: light-dark(#eef0f3, #1f232a);
+  --color-side: light-dark(#f9fafb, #121419);
+  --color-ink: light-dark(#161b24, #e7e9ed);
+  --color-ink-2: light-dark(#3a4351, #b5bcc7);
+  --color-muted: light-dark(#687180, #8b93a0);
+  --color-faint: light-dark(#9aa2ae, #5f6773);
+  --color-line: light-dark(#e2e5e9, #282c34);
+  --color-line-soft: light-dark(#eef0f2, #1f2329);
+  --color-line-strong: light-dark(#cdd2d9, #3a404a);
 
-  --color-emergency: #b83f3f;
-  --color-emergency-soft: #fbeeee;
-  --color-urgent: #a76b27;
-  --color-urgent-soft: #f8f0e6;
-  --color-routine: #5b7189;
-  --color-routine-soft: #eef2f6;
-  --color-resolved: #36826b;
-  --color-resolved-soft: #e9f4f0;
+  --color-accent: light-dark(#2d56c8, #84a1f2);
+  --color-accent-hover: light-dark(#2347ab, #a3b9f6);
+  --color-accent-soft: light-dark(#ebf0fc, #1b2440);
+  --color-on-accent: light-dark(#ffffff, #0e1014);
+  --color-tip: light-dark(#1a1e26, #2b3039);
+
+  --color-emergency: light-dark(#c03a36, #f07a72);
+  --color-emergency-ink: light-dark(#962a27, #f5a29b);
+  --color-emergency-soft: light-dark(#fcefee, #361c1c);
+  --color-emergency-line: light-dark(#f0cfcd, #5a2a28);
+  --color-urgent: light-dark(#a8640f, #e3a75a);
+  --color-urgent-soft: light-dark(#fbf2e4, #312611);
+  --color-urgent-line: light-dark(#ecd8b8, #54401c);
+  --color-routine: light-dark(#5a6b80, #9aa8ba);
+  --color-routine-soft: light-dark(#eef1f5, #20262f);
+  --color-resolved: light-dark(#2c7d61, #62c29c);
+  --color-resolved-soft: light-dark(#e6f3ee, #142d25);
+
+  --shadow-card: 0 1px 2px light-dark(rgb(22 27 36 / 0.05), rgb(0 0 0 / 0.4));
+  --shadow-pop: 0 12px 32px light-dark(rgb(22 27 36 / 0.16), rgb(0 0 0 / 0.55));
 }
 
 @layer base {
+  :root {
+    color-scheme: light dark;
+  }
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
   body {
     @apply bg-canvas text-ink font-sans text-sm;
-    font-feature-settings: "ss01", "tnum";
+    font-feature-settings: "tnum";
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
   ::selection {
-    background: #cfdbe7;
+    background: var(--color-accent-soft);
   }
   dialog::backdrop {
-    background: rgb(24 37 50 / 0.45);
+    background: rgb(14 16 20 / 0.45);
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
   }
 }
 

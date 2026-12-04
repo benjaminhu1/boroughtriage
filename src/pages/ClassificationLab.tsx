@@ -93,8 +93,8 @@ function JsonView({ value, testId }: { value: unknown; testId: string }) {
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(value, null, 2);
   return (
-    <div className="overflow-hidden rounded-md border border-line">
-      <div className="flex items-center justify-between border-b border-line bg-canvas px-3 py-1.5">
+    <div className="overflow-hidden rounded-[10px] border border-line">
+      <div className="flex items-center justify-between border-b border-line bg-mist/60 px-3 py-1.5">
         <span className="text-xs text-muted">Validated JSON</span>
         <Button
           size="sm"
@@ -129,7 +129,7 @@ function ResultColumn({ title, result, empty, testId }: { title: string; result:
         <div className="px-4 py-10 text-center text-[13px] text-muted">{empty}</div>
       ) : (
         <div className="space-y-4 px-4 py-4">
-          {result.outcome?.notice && <p className="rounded-md border border-[#ead7bf] bg-urgent-soft px-3 py-2 text-[13px] text-urgent">{result.outcome.notice}</p>}
+          {result.outcome?.notice && <p className="rounded-[10px] border border-urgent-line bg-urgent-soft px-3 py-2 text-[13px] text-urgent">{result.outcome.notice}</p>}
           {result.classification.urgency === "Emergency" && <EmergencyBanner />}
           <ClassificationFields c={result.classification} />
           <Rationale c={result.classification} overrides={result.outcome?.overrides} disagreement={result.outcome?.disagreement} removedEvidence={result.outcome?.removedEvidence} />
@@ -145,25 +145,71 @@ function ResultColumn({ title, result, empty, testId }: { title: string; result:
   );
 }
 
-function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
+/** One tick per case: solid where the classifier got it right, red where it missed. */
+function CaseTicks({ outcomes, label }: { outcomes: boolean[]; label: string }) {
   return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-      {note && <dd className="text-xs text-[#8d99a6]">{note}</dd>}
+    <div className="flex h-4 gap-[2px]" role="img" aria-label={label}>
+      {outcomes.map((ok, i) => (
+        <span key={i} className={cn("max-w-[10px] flex-1 rounded-[2px]", ok ? "bg-ink-2/25" : "bg-emergency")} />
+      ))}
+    </div>
+  );
+}
+
+function TickLegend() {
+  return (
+    <span className="flex items-center gap-3 text-[12px] text-muted" aria-hidden>
+      <span className="flex items-center gap-1.5">
+        <span className="h-3 w-[5px] rounded-[2px] bg-ink-2/25" />
+        Correct
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="h-3 w-[5px] rounded-[2px] bg-emergency" />
+        Missed
+      </span>
+    </span>
+  );
+}
+
+function Metric({ label, value, note, ticks }: { label: string; value: string; note?: string; ticks?: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5">
+      <dt className="text-[13px] text-ink-2">{label}</dt>
+      <dd className="text-[20px] leading-none font-medium tracking-[-0.02em] tabular-nums">{value}</dd>
+      {ticks && <dd className="col-span-2">{ticks}</dd>}
+      {note && <dd className="col-span-2 text-[12px] text-muted">{note}</dd>}
     </div>
   );
 }
 
 function SummaryMetrics({ summary }: { summary: EvaluationSummary }) {
+  const emergencies = summary.results.filter((r) => r.expectedUrgency === "Emergency");
+  const tradeHits = summary.results.filter((r) => r.tradeCorrect).length;
+  const urgencyHits = summary.results.filter((r) => r.urgencyCorrect).length;
   return (
-    <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-      <Metric label="Trade accuracy" value={formatPercent(summary.tradeAccuracy, 1)} note={`${summary.results.filter((r) => r.tradeCorrect).length} of ${summary.evaluated}`} />
-      <Metric label="Urgency accuracy" value={formatPercent(summary.urgencyAccuracy, 1)} note={`${summary.results.filter((r) => r.urgencyCorrect).length} of ${summary.evaluated}`} />
+    <dl className="space-y-4">
+      <Metric
+        label="Trade accuracy"
+        value={formatPercent(summary.tradeAccuracy, 1)}
+        note={`${tradeHits} of ${summary.evaluated}`}
+        ticks={<CaseTicks outcomes={summary.results.map((r) => r.tradeCorrect)} label={`Trade: ${tradeHits} of ${summary.evaluated} correct`} />}
+      />
+      <Metric
+        label="Urgency accuracy"
+        value={formatPercent(summary.urgencyAccuracy, 1)}
+        note={`${urgencyHits} of ${summary.evaluated}`}
+        ticks={<CaseTicks outcomes={summary.results.map((r) => r.urgencyCorrect)} label={`Urgency: ${urgencyHits} of ${summary.evaluated} correct`} />}
+      />
       <Metric
         label="Emergency recall"
         value={formatPercent(summary.emergencyRecall, 1)}
         note={`${summary.labeledEmergencies - summary.emergenciesMissed} of ${summary.labeledEmergencies} emergencies caught`}
+        ticks={
+          <CaseTicks
+            outcomes={emergencies.map((r) => r.actualUrgency === "Emergency")}
+            label={`${summary.labeledEmergencies - summary.emergenciesMissed} of ${summary.labeledEmergencies} emergencies caught`}
+          />
+        }
       />
       <Metric label="Over-escalations" value={String(summary.overEscalations)} note="Labeled lower, classified Emergency" />
     </dl>
@@ -254,8 +300,8 @@ export default function ClassificationLab() {
   const differences = rule && claude ? COMPARED_FIELDS.filter((f) => show(rule.classification[f.key]) !== show(claude.classification[f.key])) : [];
 
   return (
-    <div className="px-4 py-5 lg:px-6">
-      <PageHeader title="Classification lab" subtitle="Inspect how each classifier handles a request, compare their output and review evaluation results." />
+    <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <PageHeader title="Classification lab" subtitle="Run one request through each classifier, then see how they score on hand-labeled cases." />
 
       <Panel className="mb-5 p-4">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -353,7 +399,7 @@ export default function ClassificationLab() {
       </Panel>
 
       {liveError && (
-        <p role="alert" className="mb-4 rounded-md border border-[#e8c5c5] bg-emergency-soft px-3 py-2 text-[13px] text-[#8e2f2f]">
+        <p role="alert" className="mb-4 rounded-[10px] border border-emergency-line bg-emergency-soft px-3 py-2 text-[13px] text-emergency-ink">
           {liveError}
         </p>
       )}
@@ -407,7 +453,7 @@ export default function ClassificationLab() {
 }
 
 function Outcome({ ok }: { ok: boolean | null }) {
-  if (ok === null) return <Minus className="size-3.5 text-[#9aa6b3]" aria-label="Not applicable" />;
+  if (ok === null) return <Minus className="size-3.5 text-faint" aria-label="Not applicable" />;
   return ok ? <Check className="size-3.5 text-resolved" aria-label="Correct" /> : <X className="size-3.5 text-emergency" aria-label="Incorrect" />;
 }
 
@@ -454,19 +500,26 @@ function EvaluationSection() {
       </p>
 
       <div className="mb-5 grid gap-4 xl:grid-cols-3">
-        <Panel className="p-4" data-testid="eval-rule-based">
-          <h3 className="text-[14px] font-semibold">Rule-based classifier</h3>
-          <p className="mb-3 text-xs text-muted">Computed in your browser just now.</p>
-          <h4 className="mb-1.5 text-xs font-medium text-ink">Development set ({ruleSummary.evaluated} cases, used for tuning)</h4>
-          <SummaryMetrics summary={ruleSummary} />
-          <div className="mt-4 border-t border-line-soft pt-3" data-testid="eval-rule-holdout">
-            <h4 className="mb-1.5 text-xs font-medium text-ink">Held-out set ({holdoutSummary.evaluated} cases, never tuned against)</h4>
-            <SummaryMetrics summary={holdoutSummary} />
+        <Panel className="p-5 xl:col-span-2 xl:row-span-2" data-testid="eval-rule-based">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-[15px] font-semibold">Rule-based classifier</h3>
+            <TickLegend />
+          </div>
+          <p className="mb-4 text-[12.5px] text-muted">Computed in your browser just now. One tick per case.</p>
+          <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+            <div>
+              <h4 className="mb-3 text-[13px] font-medium text-ink">Development set <span className="font-normal text-muted">{ruleSummary.evaluated} cases, used for tuning</span></h4>
+              <SummaryMetrics summary={ruleSummary} />
+            </div>
+            <div data-testid="eval-rule-holdout" className="md:border-l md:border-line-soft md:pl-8">
+              <h4 className="mb-3 text-[13px] font-medium text-ink">Held-out set <span className="font-normal text-muted">{holdoutSummary.evaluated} cases, never tuned against</span></h4>
+              <SummaryMetrics summary={holdoutSummary} />
+            </div>
           </div>
         </Panel>
 
-        <Panel className="p-4" data-testid="eval-claude">
-          <h3 className="text-[14px] font-semibold">Claude</h3>
+        <Panel className="p-5" data-testid="eval-claude">
+          <h3 className="text-[15px] font-semibold">Claude</h3>
           {claudeSummary ? (
             <>
               <p className="mb-3 text-xs text-muted">
@@ -478,18 +531,18 @@ function EvaluationSection() {
             </>
           ) : (
             <>
-              <p className="mt-2 text-2xl font-semibold text-muted">Not evaluated</p>
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-3 inline-flex h-7 items-center rounded-full border border-dashed border-line-strong px-3 text-[13px] font-medium text-ink-2">Not evaluated</p>
+              <p className="mt-3 text-[13px] leading-relaxed text-muted">
                 No real Claude run has been recorded for this set, so there are no Claude accuracy numbers. Running{" "}
-                <code className="rounded bg-canvas px-1 text-xs">scripts/run-claude-evaluation.ts</code> makes paid API calls and saves the outputs here.
+                <code className="rounded bg-mist/60 px-1 text-xs">scripts/run-claude-evaluation.ts</code> makes paid API calls and saves the outputs here.
               </p>
             </>
           )}
         </Panel>
 
-        <Panel className="p-4" data-testid="eval-mocked">
-          <h3 className="text-[14px] font-semibold">Mocked API tests</h3>
-          <p className="mt-2 text-[13px] text-muted">
+        <Panel className="p-5" data-testid="eval-mocked">
+          <h3 className="text-[15px] font-semibold">Mocked API tests</h3>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
             The unit tests for the live endpoint replace the Anthropic SDK with a fake. They check request building, schema validation, the single retry on malformed
             output, safety overrides and fallback behavior. They say nothing about model accuracy and are not counted above.
           </p>
@@ -519,7 +572,7 @@ function EvaluationSection() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-[13px]" data-testid="eval-table">
-              <thead className="border-b border-line bg-canvas text-muted">
+              <thead className="border-b border-line bg-mist/60 text-muted">
                 <tr>
                   <th className="px-3 py-2 font-normal">Case</th>
                   <th className="px-3 py-2 font-normal">Request</th>

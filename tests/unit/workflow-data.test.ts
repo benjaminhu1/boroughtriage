@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDemoWorkspace } from "../../src/data/demoWorkspace";
-import { analyticsKpis, countByUrgency, filterRequests, inboxKpis, requestsByWeek, resolutionHours } from "../../src/lib/analytics";
+import { analyticsKpis, countByUrgency, filterRequests, inboxKpis, requestsByWeek, resolutionHours, weeklyByProperty } from "../../src/lib/analytics";
 import { classifyRuleBased } from "../../src/lib/classification/engine";
 import { EMERGENCY_NOTICE } from "../../src/lib/classification/safety";
 import { formatDateTimeShort, formatRelative } from "../../src/lib/formatters";
@@ -187,6 +187,18 @@ describe("analytics", () => {
     expect(resolutionHours({ status: "Resolved", submittedAt: "2026-11-03T00:00:00Z", resolvedAt: "2026-11-02T00:00:00Z" })).toBeNull();
     expect(resolutionHours({ status: "In Progress", submittedAt: "2026-11-01T00:00:00Z", resolvedAt: "2026-11-02T00:00:00Z" })).toBeNull();
     expect(resolutionHours({ status: "Resolved", submittedAt: "2026-11-01T00:00:00Z", resolvedAt: "2026-11-02T06:00:00Z" })).toBe(30);
+  });
+
+  it("lines every building up on the same weeks, zero-filling quiet weeks", () => {
+    const props = [
+      { id: "lenox-court", name: "Lenox Court" },
+      { id: "nowhere", name: "No requests" },
+    ];
+    const { weeks, rows } = weeklyByProperty(ws.requests, props);
+    expect(weeks.map((w) => w.week)).toEqual(requestsByWeek(ws.requests).map((w) => w.week));
+    for (const row of rows) expect(row.cells.map((c) => c.week)).toEqual(weeks.map((w) => w.week));
+    expect(rows[0].total).toBe(ws.requests.filter((r) => r.propertyId === "lenox-court").length);
+    expect(rows[1].total).toBe(0);
   });
 
   it("returns null averages for an empty selection", () => {

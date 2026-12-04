@@ -167,11 +167,11 @@ export default function NewRequest() {
   const edited = outcome && edit ? JSON.stringify(editFromClassification(outcome.classification)) !== JSON.stringify(edit) : false;
 
   return (
-    <div className="px-4 py-5 lg:px-6">
+    <div className="px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader title="New maintenance request" subtitle="Enter a request, classify it, then review the suggestion before it reaches the inbox." />
 
-      <p className="mb-4 flex items-start gap-2 rounded-md border border-[#e8c5c5] bg-emergency-soft px-3 py-2 text-[13px] text-[#8e2f2f]">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p className="mb-5 flex items-start gap-2 text-[13px] text-ink-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-emergency" strokeWidth={1.75} aria-hidden />
         This is a demonstration. Never use it to request emergency help. If there is immediate danger, contact emergency services.
       </p>
 
@@ -188,7 +188,7 @@ export default function NewRequest() {
                     setErrors({});
                     update({ ...ex, duration: ex.duration ?? "" });
                   }}
-                  className="rounded border border-line px-2 py-1 text-xs text-ink hover:border-accent hover:bg-accent-soft"
+                  className="h-8 rounded-full border border-line bg-surface px-3 text-[12.5px] text-ink shadow-card transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent"
                 >
                   {ex.label}
                 </button>
@@ -287,7 +287,7 @@ export default function NewRequest() {
             <ModeSelector mode={mode} onChange={setMode} name="intake-mode" />
 
             {classifyError && (
-              <p role="alert" className="rounded-md border border-[#e8c5c5] bg-emergency-soft px-3 py-2 text-[13px] text-[#8e2f2f]">
+              <p role="alert" className="rounded-[10px] border border-emergency-line bg-emergency-soft px-3 py-2 text-[13px] text-emergency-ink">
                 {classifyError}
               </p>
             )}
@@ -327,7 +327,7 @@ export default function NewRequest() {
                 <SourceLabel source={outcome.source} model={outcome.model} />
               </div>
               <div className="space-y-4 px-5 py-4">
-                {outcome.notice && <p className="rounded-md border border-[#ead7bf] bg-urgent-soft px-3 py-2 text-[13px] text-urgent">{outcome.notice}</p>}
+                {outcome.notice && <p className="rounded-[10px] border border-urgent-line bg-urgent-soft px-3 py-2 text-[13px] text-urgent">{outcome.notice}</p>}
                 {c.urgency === "Emergency" && <EmergencyBanner />}
                 <ClassificationFields c={c} />
                 <Rationale c={c} overrides={outcome.overrides} disagreement={outcome.disagreement} removedEvidence={outcome.removedEvidence} />
@@ -337,7 +337,7 @@ export default function NewRequest() {
                   <SafetyRulesTable safety={outcome.safety} />
                 </div>
                 {duplicates.length > 0 && (
-                  <div className="rounded-md border border-[#ead7bf] bg-urgent-soft px-3 py-2 text-[13px] text-urgent">
+                  <div className="rounded-[10px] border border-urgent-line bg-urgent-soft px-3 py-2 text-[13px] text-urgent">
                     <p className="font-medium">Possible duplicate of an existing request from this unit</p>
                     <ul className="mt-1">
                       {duplicates.map((d) => (
@@ -365,7 +365,7 @@ export default function NewRequest() {
                 </div>
               </details>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas px-5 py-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-mist/60 px-5 py-3">
                 {edited && <span className="mr-auto text-xs text-muted">Edits apply only when you approve.</span>}
                 <Button onClick={() => submit(false)}>Send to inbox for review</Button>
                 <Button variant="primary" onClick={() => submit(true)}>

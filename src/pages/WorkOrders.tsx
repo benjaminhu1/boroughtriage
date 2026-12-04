@@ -105,7 +105,7 @@ export default function WorkOrders() {
   function sortHeader(label: string, k: SortKey) {
     const active = sort.key === k;
     return (
-      <th key={k} className="px-3 py-2 font-normal" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <th key={k} className="h-9 px-3 font-normal" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
         <button type="button" onClick={() => setSort(k)} className={cn("inline-flex items-center gap-1 hover:text-ink", active && "text-ink")}>
           {label}
           {active && (sort.dir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />)}
@@ -115,11 +115,13 @@ export default function WorkOrders() {
   }
 
   return (
-    <div className="px-4 py-5 lg:px-6">
-      <PageHeader title="Work orders" subtitle="Track every request from review to resolution. Status changes and assignments are local simulations." />
+    <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <PageHeader title="Work orders" subtitle="From review to resolution. Status changes and assignments are simulated in this browser." />
 
-      <div className="overflow-hidden rounded-lg border border-line bg-surface">
-      <div className="flex gap-1 overflow-x-auto border-b border-line px-2 pt-2" role="group" aria-label="Filter by status">
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+      <div className="overflow-x-auto border-b border-line-soft px-3.5 pt-3.5 pb-3">
+      {/* The statuses are a pipeline, left to right; each stage is a filter. */}
+      <div className="inline-flex gap-0.5 rounded-full bg-mist p-[3px]" role="group" aria-label="Filter by status">
         {(["all", ...WORK_STATUSES] as const).map((s) => (
           <button
             key={s}
@@ -127,27 +129,28 @@ export default function WorkOrders() {
             aria-pressed={status === s}
             onClick={() => setParam("status", s, "all")}
             className={cn(
-              "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 pt-1 pb-2 text-[13px] whitespace-nowrap",
-              status === s ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink",
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap transition-colors",
+              status === s ? "bg-surface font-medium text-ink shadow-card ring-1 ring-line" : "text-muted hover:text-ink",
             )}
           >
             {s !== "all" && <StatusIcon status={s} />}
             {s === "all" ? "All" : s}
-            <span className="text-xs text-muted tabular-nums">{s === "all" ? requests.length : counts[s]}</span>
+            <span className="text-[12px] text-muted tabular-nums">{s === "all" ? requests.length : counts[s]}</span>
           </button>
         ))}
       </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 px-3.5 pb-3">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} aria-hidden />
             <input
               type="search"
               aria-label="Search work orders"
               placeholder="Search by ID, title or unit"
               value={q}
               onChange={(e) => setParam("q", e.target.value, "")}
-              className={cn(inputClass, "h-7 pl-8 text-xs")}
+              className={cn(inputClass, "rounded-full pl-9 text-[12.5px] [&:not(textarea)]:h-8")}
             />
           </div>
           <Select label="Property" variant="filter" active={property !== "all"} value={property} onChange={(e) => setParam("property", e.target.value, "all")}>
@@ -171,9 +174,9 @@ export default function WorkOrders() {
               <option key={u}>{u}</option>
             ))}
           </Select>
-          <span className="ml-auto flex items-center gap-2 text-xs text-muted" aria-live="polite">
+          <span className="ml-auto flex items-center gap-2 text-[12.5px] text-muted tabular-nums" aria-live="polite">
             {filtersActive && (
-              <button type="button" className="text-accent underline underline-offset-2" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+              <button type="button" className="font-medium text-accent hover:underline" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
                 Clear filters
               </button>
             )}
@@ -188,13 +191,13 @@ export default function WorkOrders() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[880px] text-left text-[13px]" data-testid="work-order-table">
-              <thead className="border-b border-line bg-canvas text-muted">
+              <thead className="border-y border-line-soft text-muted">
                 <tr>
                   {sortHeader("Request", "id")}
-                  <th className="px-3 py-2 font-normal">Issue</th>
+                  <th className="h-9 px-3 font-normal">Issue</th>
                   {sortHeader("Priority", "priority")}
-                  <th className="px-3 py-2 font-normal">Status</th>
-                  <th className="px-3 py-2 font-normal">Assigned team</th>
+                  <th className="h-9 px-3 font-normal">Status</th>
+                  <th className="h-9 px-3 font-normal">Assigned team</th>
                   {sortHeader("Submitted", "submitted")}
                   {sortHeader("Updated", "updated")}
                 </tr>
@@ -204,10 +207,10 @@ export default function WorkOrders() {
                   <tr
                     key={r.id}
                     data-testid="work-order-row"
-                    className={cn("cursor-pointer border-b border-line-soft hover:bg-canvas", openId === r.id && "bg-accent-soft hover:bg-accent-soft")}
+                    className={cn("cursor-pointer border-b border-line-soft hover:bg-mist/60", openId === r.id && "bg-accent-soft hover:bg-accent-soft")}
                     onClick={() => setParam("open", r.id)}
                   >
-                    <td className="px-3 py-2 align-top whitespace-nowrap">
+                    <td className="px-3 py-3 align-top whitespace-nowrap">
                       <button
                         type="button"
                         className="font-medium text-accent hover:underline"
@@ -220,22 +223,22 @@ export default function WorkOrders() {
                       </button>
                       {r.workOrder && <div className="text-xs text-muted tabular-nums">{r.workOrder.id}</div>}
                     </td>
-                    <td className="max-w-[320px] px-3 py-2 align-top">
+                    <td className="max-w-[320px] px-3 py-3 align-top">
                       <div className="truncate font-medium">{r.title}</div>
                       <div className="truncate text-xs text-muted">
-                        {propertyName(r.propertyId)}, unit {r.unit} <span aria-hidden>·</span> {r.classification.trade}
+                        {propertyName(r.propertyId)} {r.unit}, {r.classification.trade}
                       </div>
                     </td>
-                    <td className="px-3 py-2 align-top">
+                    <td className="px-3 py-3 align-top">
                       <UrgencyBadge urgency={r.classification.urgency} />
                     </td>
-                    <td className="px-3 py-2 align-top">
+                    <td className="px-3 py-3 align-top">
                       <StatusBadge status={r.status} />
                       {r.duplicateOf && <div className="mt-0.5 text-xs text-muted">Duplicate of {r.duplicateOf}</div>}
                     </td>
-                    <td className="px-3 py-2 align-top">{r.workOrder?.assignedTeam ?? <span className="text-muted">Unassigned</span>}</td>
-                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted tabular-nums">{formatDateTimeShort(r.submittedAt)}</td>
-                    <td className="px-3 py-2 align-top whitespace-nowrap text-muted tabular-nums">{formatRelative(lastUpdated(r))}</td>
+                    <td className="px-3 py-3 align-top">{r.workOrder?.assignedTeam ?? <span className="text-muted">Unassigned</span>}</td>
+                    <td className="px-3 py-3 align-top whitespace-nowrap text-muted tabular-nums">{formatDateTimeShort(r.submittedAt)}</td>
+                    <td className="px-3 py-3 align-top whitespace-nowrap text-muted tabular-nums">{formatRelative(lastUpdated(r))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -267,7 +270,7 @@ function WorkOrderDrawer({ request, requestedId, onClose }: { request: Maintenan
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-[#182532]/30" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-[rgb(14_16_20/0.4)]" onClick={onClose} aria-hidden />
       <aside
         role="dialog"
         aria-modal="true"
@@ -275,13 +278,13 @@ function WorkOrderDrawer({ request, requestedId, onClose }: { request: Maintenan
         data-testid="work-order-drawer"
         ref={panelRef}
         tabIndex={-1}
-        className="relative outline-none flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-[0_0_40px_rgb(24_37_50/0.15)]"
+        className="relative outline-none flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-pop"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <p className="text-xs text-muted">
               {requestedId}
-              {request?.workOrder && <> <span aria-hidden>·</span> {request.workOrder.id}</>}
+              {request?.workOrder && <>, {request.workOrder.id}</>}
             </p>
             <h2 id="wo-drawer-title" className="truncate text-base font-semibold">
               {request?.title ?? "Request not found"}

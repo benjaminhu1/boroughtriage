@@ -1,56 +1,125 @@
 import { Inbox as InboxIcon, Plus, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { RequestDetail } from "../components/inbox/RequestDetail";
 import { RequestList } from "../components/inbox/RequestList";
 import { PriorityIcon } from "../components/ui/badges";
 import { Button, cn, EmptyState, inputClass, PageHeader, Select } from "../components/ui/primitives";
 import { PROPERTIES, propertyName } from "../data/properties";
-import { inboxKpis } from "../lib/analytics";
+import { analyticsKpis, inboxKpis } from "../lib/analytics";
+import { formatHours, formatRelative } from "../lib/formatters";
 import { loadPreferences, savePreferences, type Preferences } from "../lib/storage";
 import { sortByPriority } from "../lib/workflow";
 import { useWorkspace } from "../state/WorkspaceContext";
-import { TRADES, URGENCIES, WORK_STATUSES, type MaintenanceRequest } from "../types";
+import { TRADES, URGENCIES, WORK_STATUSES, type MaintenanceRequest, type Urgency } from "../types";
 
 type KpiFilter = { status: string; priority: string };
 
-function KpiStrip({ requests, current, onPick }: { requests: MaintenanceRequest[]; current: KpiFilter; onPick: (f: KpiFilter) => void }) {
-  const k = inboxKpis(requests);
-  const cells: { label: string; value: number; filter: KpiFilter; emergency?: boolean }[] = [
-    { label: "Open requests", value: k.open, filter: { status: "open", priority: "all" } },
-    { label: "Open emergencies", value: k.emergency, filter: { status: "open", priority: "Emergency" }, emergency: true },
-    { label: "Awaiting review", value: k.awaitingReview, filter: { status: "Awaiting Review", priority: "all" } },
-    { label: "Resolved", value: k.resolved, filter: { status: "Resolved", priority: "all" } },
-  ];
+/** One segment per request, colored by urgency: a count you can see at a glance. */
+function UnitTicks({ units, label }: { units: { urgency: Urgency; filled: boolean }[]; label: string }) {
+  const fill: Record<Urgency, string> = { Emergency: "bg-emergency", Urgent: "bg-urgent", Routine: "bg-routine/55" };
+  const ring: Record<Urgency, string> = { Emergency: "ring-emergency", Urgent: "ring-urgent", Routine: "ring-routine/55" };
   return (
-    <div className="mb-4 grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface md:grid-cols-4" data-testid="kpi-strip">
-      {cells.map((c, i) => {
-        const active = current.status === c.filter.status && current.priority === c.filter.priority;
-        const alarm = c.emergency && c.value > 0;
+    <div className="flex h-5 items-stretch gap-[3px]" role="img" aria-label={label}>
+      {units.length === 0 ? (
+        <span className="w-full rounded-[3px] border border-dashed border-line-strong" />
+      ) : (
+        units.map((u, i) => (
+          <span
+            key={i}
+            className={cn("max-w-[14px] min-w-[3px] flex-1 rounded-[3px]", u.filled ? fill[u.urgency] : cn("ring-1 ring-inset", ring[u.urgency]))}
+          />
+        ))
+      )}
+    </div>
+  );
+}
+
+/**
+ * The four queue numbers as tiles. Each is a filter: pressing one narrows the
+ * list below. The strip under each number shows what makes it up, so the
+ * count and its urgency mix read together.
+ */
+function KpiTiles({ requests, current, onPick }: { requests: MaintenanceRequest[]; current: KpiFilter; onPick: (f: KpiFilter) => void }) {
+  const k = inboxKpis(requests);
+  const open = sortByPriority(requests.filter((r) => r.status !== "Resolved"));
+  const emergencies = open.filter((r) => r.classification.urgency === "Emergency");
+  const awaiting = sortByPriority(open.filter((r) => r.status === "Awaiting Review"));
+  const oldestAwaiting = awaiting.reduce<string | null>((min, r) => (min === null || r.submittedAt < min ? r.submittedAt : min), null);
+  const resolution = analyticsKpis(requests);
+  const mix = URGENCIES.map((u) => `${open.filter((r) => r.classification.urgency === u).length} ${u.toLowerCase()}`).join(", ");
+  const unassigned = emergencies.filter((r) => !r.workOrder).length;
+
+  const tiles: { label: string; value: number; filter: KpiFilter; alarm?: boolean; strip: ReactNode; note: ReactNode }[] = [
+    {
+      label: "Open requests",
+      value: k.open,
+      filter: { status: "open", priority: "all" },
+      strip: <UnitTicks units={open.map((r) => ({ urgency: r.classification.urgency, filled: true }))} label={mix} />,
+      note: mix,
+    },
+    {
+      label: "Open emergencies",
+      value: k.emergency,
+      filter: { status: "open", priority: "Emergency" },
+      alarm: k.emergency > 0,
+      strip: (
+        <UnitTicks
+          units={emergencies.map((r) => ({ urgency: "Emergency" as const, filled: Boolean(r.workOrder) }))}
+          label={`${emergencies.length - unassigned} with a work order, ${unassigned} without`}
+        />
+      ),
+      note: unassigned === 0 ? "Every one has a work order" : `${unassigned} without a work order`,
+    },
+    {
+      label: "Awaiting review",
+      value: k.awaitingReview,
+      filter: { status: "Awaiting Review", priority: "all" },
+      strip: <UnitTicks units={awaiting.map((r) => ({ urgency: r.classification.urgency, filled: false }))} label="Requests waiting for a coordinator, by urgency" />,
+      note: oldestAwaiting ? `Oldest submitted ${formatRelative(oldestAwaiting)}` : "Nothing waiting",
+    },
+    {
+      label: "Resolved",
+      value: k.resolved,
+      filter: { status: "Resolved", priority: "all" },
+      strip: null,
+      note: resolution.averageResolutionHours === null ? "No resolved requests" : `${formatHours(resolution.averageResolutionHours)} on average to resolve`,
+    },
+  ];
+
+  return (
+    <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" data-testid="kpi-strip">
+      {tiles.map((t) => {
+        const active = current.status === t.filter.status && current.priority === t.filter.priority;
         return (
           <button
-            key={c.label}
+            key={t.label}
             type="button"
-            onClick={() => onPick(c.filter)}
+            onClick={() => onPick(t.filter)}
             aria-pressed={active}
-            title={`Show ${c.label.toLowerCase()}`}
             className={cn(
-              "flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-canvas",
-              i % 2 === 1 && "border-l border-line",
-              i >= 2 && "border-t border-line md:border-t-0",
-              i === 2 && "md:border-l",
-              active && "bg-canvas shadow-[inset_0_-2px_0_var(--color-accent)]",
+              "group flex min-w-0 flex-col rounded-2xl border p-1.5 text-left transition-colors",
+              active ? "border-accent/40 bg-accent-soft" : "border-line bg-mist hover:border-line-strong",
             )}
           >
-            <span className="flex items-center gap-1.5 text-[13px] text-muted">
-              {alarm && <PriorityIcon urgency="Emergency" />}
-              {c.label}
+            <span className="flex items-center justify-between gap-2 px-2 pt-0.5 pb-1.5 text-[12.5px] sm:px-2.5 sm:pt-1 sm:pb-2 sm:text-[13px]">
+              <span className={cn("flex items-center gap-1.5 font-medium", active ? "text-accent" : "text-ink-2")}>
+                {t.alarm && <PriorityIcon urgency="Emergency" />}
+                {t.label}
+              </span>
+              <span className={cn("text-[12px] max-sm:hidden", active ? "text-accent" : "text-muted opacity-0 group-hover:opacity-100")}>
+                {active ? "Showing" : "Show"}
+              </span>
             </span>
-            <span
-              className={cn("text-xl font-semibold tabular-nums", alarm ? "text-emergency" : "text-ink")}
-              data-testid={`kpi-${c.label.toLowerCase().replace(/\s+/g, "-")}`}
-            >
-              {c.value}
+            <span className="flex flex-1 flex-col gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-card sm:px-3.5 sm:py-3">
+              <span
+                className={cn("text-[24px] leading-none font-medium sm:text-[30px] tracking-[-0.03em] tabular-nums", t.alarm ? "text-emergency" : "text-ink")}
+                data-testid={`kpi-${t.label.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                {t.value}
+              </span>
+              <span className="max-sm:hidden">{t.strip ?? <span className="block h-5" aria-hidden />}</span>
+              <span className="truncate text-[12.5px] text-muted max-sm:hidden">{t.note}</span>
             </span>
           </button>
         );
@@ -111,19 +180,19 @@ export default function Inbox() {
   const filtersActive = q || property !== "all" || trade !== "all" || priority !== "all" || status !== "open";
 
   return (
-    <div className="px-4 py-5 lg:px-6">
+    <div className="px-4 py-6 sm:px-6 lg:px-8">
       <div className={cn(requestId && "hidden lg:block")}>
         <PageHeader
           title="Maintenance inbox"
-          subtitle="Review, prioritize and organize incoming maintenance requests."
+          subtitle={`${requests.length} requests across ${PROPERTIES.length} buildings, highest priority first`}
           actions={
             <Button variant="primary" onClick={() => navigate("/new")}>
-              <Plus className="size-4" aria-hidden />
+              <Plus className="size-4" strokeWidth={2} aria-hidden />
               New request
             </Button>
           }
         />
-        <KpiStrip
+        <KpiTiles
           requests={requests}
           current={{ status, priority }}
           onPick={(f) => {
@@ -137,22 +206,22 @@ export default function Inbox() {
         />
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-line bg-surface lg:grid lg:h-[calc(100vh-12.75rem)] lg:min-h-[560px] lg:grid-cols-[minmax(330px,380px)_1fr]">
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card lg:grid lg:h-[calc(100vh-3rem)] lg:min-h-[600px] lg:grid-cols-[minmax(340px,400px)_1fr]">
         {/* Left: filters + list */}
-        <div className={cn("flex min-h-0 flex-col lg:border-r lg:border-line", requestId && "hidden lg:flex")}>
-          <div className="space-y-2 border-b border-line p-3">
+        <div className={cn("flex min-h-0 flex-col lg:border-r lg:border-line-soft", requestId && "hidden lg:flex")}>
+          <div className="space-y-2.5 border-b border-line-soft px-3.5 pt-3.5 pb-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} aria-hidden />
               <input
                 type="search"
                 aria-label="Search requests"
                 placeholder="Search by ID, title, unit or description"
                 value={q}
                 onChange={(e) => setFilter("q", e.target.value, "")}
-                className={cn(inputClass, "pl-8")}
+                className={cn(inputClass, "rounded-full pl-9")}
               />
             </div>
-            <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
+            <div className="grid grid-cols-2 gap-1.5">
               <Select label="Property" variant="filter" active={property !== "all"} value={property} onChange={(e) => setFilter("property", e.target.value, "all")}>
                 <option value="all">All properties</option>
                 {PROPERTIES.map((p) => (
@@ -182,24 +251,24 @@ export default function Inbox() {
               </Select>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted" aria-live="polite">
+              <span className="text-[12.5px] text-muted tabular-nums" aria-live="polite">
                 {filtered.length} of {requests.length} requests
                 {filtersActive && (
                   <>
                     {" "}
-                    <button type="button" className="text-accent underline underline-offset-2" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                    <button type="button" className="ml-1 font-medium text-accent hover:underline" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
                       Clear filters
                     </button>
                   </>
                 )}
               </span>
-              <label className="flex items-center gap-1.5 text-xs text-muted">
+              <label className="flex items-center gap-1.5 text-[12.5px] text-muted">
                 Sort
                 <select
                   aria-label="Sort requests"
                   value={prefs.inboxSort}
                   onChange={(e) => setSort(e.target.value as Preferences["inboxSort"])}
-                  className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs text-ink hover:border-[#cbd3dc]"
+                  className="h-8 cursor-pointer rounded-full border border-line bg-surface px-2.5 text-[12.5px] text-ink hover:border-line-strong"
                 >
                   <option value="priority">Priority</option>
                   <option value="newest">Newest first</option>
@@ -222,7 +291,7 @@ export default function Inbox() {
         {/* Right: detail */}
         <div className={cn("min-h-0 overflow-y-auto", !requestId && "hidden lg:block")}>
           {requestId && !routed ? (
-            <EmptyState title={`Request ${requestId} was not found`} action={<Link to="/inbox" className="text-accent underline">Back to inbox</Link>}>
+            <EmptyState title={`Request ${requestId} was not found`} action={<Link to="/inbox" className="font-medium text-accent hover:underline">Back to inbox</Link>}>
               It may have been removed when the demo data was reset.
             </EmptyState>
           ) : selected ? (

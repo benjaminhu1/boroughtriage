@@ -14,10 +14,10 @@ import { cn } from "./primitives";
 export const URGENCY_STYLES: Record<Urgency, { text: string; bg: string; bar: string; dot: string }> = {
   Emergency: { text: "text-emergency", bg: "bg-emergency-soft", bar: "bg-emergency", dot: "bg-emergency" },
   Urgent: { text: "text-urgent", bg: "bg-urgent-soft", bar: "bg-urgent", dot: "bg-urgent" },
-  Routine: { text: "text-routine", bg: "bg-routine-soft", bar: "bg-[#a9b6c4]", dot: "bg-routine" },
+  Routine: { text: "text-routine", bg: "bg-routine-soft", bar: "bg-line-strong", dot: "bg-routine" },
 };
 
-const URGENCY_COLOR: Record<Urgency, string> = { Emergency: "#B83F3F", Urgent: "#A76B27", Routine: "#5B7189" };
+const URGENCY_COLOR: Record<Urgency, string> = { Emergency: "var(--color-emergency)", Urgent: "var(--color-urgent)", Routine: "var(--color-routine)" };
 
 export function PriorityIcon({ urgency, className }: { urgency: Urgency; className?: string }) {
   const color = URGENCY_COLOR[urgency];
@@ -25,8 +25,8 @@ export function PriorityIcon({ urgency, className }: { urgency: Urgency; classNa
     return (
       <svg viewBox="0 0 16 16" className={cn("size-3.5 shrink-0", className)} aria-hidden focusable="false">
         <rect x="1" y="1" width="14" height="14" rx="3.5" fill={color} />
-        <rect x="7" y="3.6" width="2" height="6" rx="1" fill="#fff" />
-        <circle cx="8" cy="12" r="1.15" fill="#fff" />
+        <rect x="7" y="3.6" width="2" height="6" rx="1" fill="var(--color-surface)" />
+        <circle cx="8" cy="12" r="1.15" fill="var(--color-surface)" />
       </svg>
     );
   }
@@ -34,7 +34,7 @@ export function PriorityIcon({ urgency, className }: { urgency: Urgency; classNa
   return (
     <svg viewBox="0 0 16 16" className={cn("size-3.5 shrink-0", className)} aria-hidden focusable="false">
       {[0, 1, 2].map((i) => (
-        <rect key={i} x={1.5 + i * 5} y={10 - i * 4} width="3" height={5 + i * 4} rx="1" fill={i < filled ? color : "#d3dae2"} />
+        <rect key={i} x={1.5 + i * 5} y={10 - i * 4} width="3" height={5 + i * 4} rx="1" fill={i < filled ? color : "var(--color-line-strong)"} />
       ))}
     </svg>
   );
@@ -53,7 +53,7 @@ export function UrgencyBadge({ urgency, className, iconOnly }: { urgency: Urgenc
     <span
       className={cn(
         "inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap",
-        urgency === "Emergency" && "rounded bg-emergency-soft py-0.5 pr-1.5 pl-1 text-emergency",
+        urgency === "Emergency" && "rounded-full bg-emergency-soft py-0.5 pr-2 pl-1.5 text-emergency-ink",
         urgency === "Urgent" && "text-urgent",
         urgency === "Routine" && "text-routine",
         className,
@@ -74,8 +74,8 @@ export function StatusIcon({ status, className }: { status: WorkStatus; classNam
   if (status === "Resolved") {
     return (
       <svg viewBox="0 0 14 14" className={cn("size-3.5 shrink-0", className)} aria-hidden focusable="false">
-        <circle cx="7" cy="7" r="6.25" fill="#36826B" />
-        <path d="M4.3 7.2 6.2 9 9.8 5.2" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="7" cy="7" r="6.25" fill="var(--color-resolved)" />
+        <path d="M4.3 7.2 6.2 9 9.8 5.2" fill="none" stroke="var(--color-surface)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -87,11 +87,11 @@ export function StatusIcon({ status, className }: { status: WorkStatus; classNam
         cy="7"
         r="5.6"
         fill="none"
-        stroke={awaiting ? "#8d99a6" : "#284966"}
+        stroke={awaiting ? "var(--color-faint)" : "var(--color-accent)"}
         strokeWidth="1.5"
         strokeDasharray={awaiting ? "2.2 1.9" : undefined}
       />
-      {PIE[status] && <path d={PIE[status]} fill="#284966" />}
+      {PIE[status] && <path d={PIE[status]} fill="var(--color-accent)" />}
     </svg>
   );
 }
@@ -117,11 +117,11 @@ export function FlagBadge({ children, tone = "neutral" }: { children: React.Reac
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs whitespace-nowrap",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs whitespace-nowrap",
         tone === "warning" ? "bg-urgent-soft text-urgent" : "bg-line-soft text-muted",
       )}
     >
-      <Flag className="size-3" aria-hidden />
+      <Flag className="size-3" strokeWidth={1.75} aria-hidden />
       {children}
     </span>
   );
@@ -133,10 +133,10 @@ export function SourceLabel({ source, model }: { source: ClassificationSource; m
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded border px-1.5 py-0.5 text-xs whitespace-nowrap",
-        isClaude && "border-[#c9d6e3] bg-accent-soft text-accent",
-        isFallback && "border-[#ead7bf] bg-urgent-soft text-urgent",
-        !isClaude && !isFallback && "border-line bg-canvas text-muted",
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs whitespace-nowrap",
+        isClaude && "border-accent/25 bg-accent-soft text-accent",
+        isFallback && "border-urgent-line bg-urgent-soft text-urgent",
+        !isClaude && !isFallback && "border-line bg-mist text-ink-2",
       )}
     >
       {SOURCE_LABELS[source]}

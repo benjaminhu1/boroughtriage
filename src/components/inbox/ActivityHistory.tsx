@@ -3,7 +3,7 @@ import type { ActivityEntry } from "../../types";
 import { cn } from "../ui/primitives";
 
 const ACTOR_DOT: Record<ActivityEntry["actor"], string> = {
-  Resident: "bg-[#a9b4c0]",
+  Resident: "bg-faint",
   System: "bg-accent",
   Reviewer: "bg-resolved",
 };
@@ -26,8 +26,8 @@ export function ActivityHistory({ entries }: { entries: ActivityEntry[] }) {
             )}
           </div>
           {e.note && <p className="mt-0.5 text-[13px] text-muted">{e.note}</p>}
-          <p className="mt-0.5 text-xs text-[#8d99a6]">
-            {e.actor} <span aria-hidden>·</span> <time dateTime={e.at}>{formatDateTime(e.at)}</time>
+          <p className="mt-0.5 text-xs text-faint">
+            {e.actor}, <time dateTime={e.at}>{formatDateTime(e.at)}</time>
           </p>
         </li>
       ))}

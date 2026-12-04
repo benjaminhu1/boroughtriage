@@ -1,6 +1,8 @@
-import { BarChart3, ClipboardList, FlaskConical, Inbox as InboxIcon, Menu, PenSquare, RotateCcw, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { BarChart3, ClipboardList, FlaskConical, Inbox as InboxIcon, Menu, Monitor, Moon, PenSquare, RotateCcw, Sun, X } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import type { ThemePreference } from "../../lib/storage";
+import { useTheme } from "../../state/theme";
 import { useWorkspace } from "../../state/WorkspaceContext";
 import { Button, cn, Dialog, Tip } from "../ui/primitives";
 
@@ -76,12 +78,49 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-/** Which classifier this deployment can use, and the reset action. */
-function WorkspaceFooter({ onReset }: { onReset: () => void }) {
+const THEMES: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "Match system", icon: Monitor },
+];
+
+/** Light, dark or follow the operating system; the choice is saved in this browser. */
+function ThemeToggle({ theme, onChange }: { theme: ThemePreference; onChange: (t: ThemePreference) => void }) {
+  const labelId = useId(); // the sidebar and the phone drawer each render one
+  return (
+    <div className="flex items-center justify-between gap-2 px-2.5">
+      <span className="text-[13px] text-ink-2" id={labelId}>
+        Theme
+      </span>
+      <div role="group" aria-labelledby={labelId} className="inline-flex rounded-full bg-mist p-[3px]">
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={theme === value}
+            aria-label={label}
+            title={label}
+            onClick={() => onChange(value)}
+            className={cn(
+              "inline-flex size-7 items-center justify-center rounded-full transition-colors",
+              theme === value ? "bg-surface text-ink shadow-card ring-1 ring-line" : "text-muted hover:text-ink",
+            )}
+          >
+            <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Which classifier this deployment can use, the theme, and the reset action. */
+function WorkspaceFooter({ onReset, theme, onThemeChange }: { onReset: () => void; theme: ThemePreference; onThemeChange: (t: ThemePreference) => void }) {
   const { liveStatus } = useWorkspace();
   const live = liveStatus?.liveEnabled;
   return (
     <div className="space-y-1 border-t border-line-soft px-3 py-3">
+      <ThemeToggle theme={theme} onChange={onThemeChange} />
       <Tip
         content={
           live
@@ -131,6 +170,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { resetDemo, storageNotice, dismissStorageNotice } = useWorkspace();
   const [confirmReset, setConfirmReset] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useTheme();
   const location = useLocation();
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
@@ -150,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="flex-1 px-3" aria-label="Main navigation">
             <NavItems />
           </nav>
-          <WorkspaceFooter onReset={() => setConfirmReset(true)} />
+          <WorkspaceFooter onReset={() => setConfirmReset(true)} theme={theme} onThemeChange={setTheme} />
         </aside>
       </div>
 
@@ -174,6 +214,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavItems onNavigate={() => setMobileOpen(false)} />
             </nav>
             <WorkspaceFooter
+              theme={theme}
+              onThemeChange={setTheme}
               onReset={() => {
                 setMobileOpen(false);
                 setConfirmReset(true);

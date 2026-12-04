@@ -19,6 +19,7 @@ Maintenance requests arrive as free text, and "the cabinet hinge squeaks" sits i
 - **Work orders.** A table that tracks each request from review to resolution, with status changes, reassignment and history.
 - **Analytics.** Volume, emergency rate, resolution time and backlog by week, urgency, trade and property.
 - **Classification Lab.** Runs any text through the classifier, shows the validated JSON, and reports the evaluation results.
+- **Light and dark themes.** A toggle in the sidebar picks light, dark or the system setting, and the choice is saved in the browser.
 - **Human review.** Nothing gets a work order until someone approves it. Downgrading an emergency requires a written reason. Contacting residents and vendors is only simulated, so nothing is ever sent.
 
 | Emergency detail | Classified intake |
@@ -61,8 +62,8 @@ Live Claude classification is optional and is billed per request. It stays off u
 
 | Check | Result |
 |---|---|
-| Unit tests (Vitest) | 122 passing |
-| End-to-end tests (Playwright) | 17 passing on the production build locally and on the live deployment |
+| Unit tests (Vitest) | 125 passing |
+| End-to-end tests (Playwright) | 18 passing on the production build locally |
 | Production build | Succeeds |
 
 The Claude integration is covered only by tests that mock the Anthropic SDK. Those tests check the request flow and the fallbacks, not model accuracy.

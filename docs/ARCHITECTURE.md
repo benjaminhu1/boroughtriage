@@ -57,7 +57,7 @@ The token exemption for local development applies only to loopback connections (
 ## Data and state
 
 - `src/data/demoRequests.ts` has 40 synthetic seeds. `buildDemoWorkspace()` replays each one through the real classifier and workflow functions (approve, edit, assign, start, resolve, duplicate, clarify), so the demo history is produced by the same code a reviewer uses.
-- The workspace is saved to `localStorage` under `boroughtriage:v1:workspace` and validated with Zod on load. Corrupt or outdated data is replaced with a fresh demo workspace, and the user sees a notice. Sort preferences use a separate key. Nothing secret is stored: the optional live access token lives in React state only.
+- The workspace is saved to `localStorage` under `boroughtriage:v1:workspace` and validated with Zod on load. Corrupt or outdated data is replaced with a fresh demo workspace, and the user sees a notice. Sort and theme preferences use a separate key, and each save merges into what is stored, so one page cannot undo another page's choice. A short inline script in `index.html` applies a saved light or dark theme before first paint. Nothing secret is stored: the optional live access token lives in React state only.
 - `lib/workflow.ts` holds pure functions that return `{ ok, request }` or `{ ok: false, error }`. They enforce the review rules:
   - a work order needs an approved classification;
   - an unreviewed emergency, or any unreviewed request with a safety flag, cannot be closed as a duplicate;

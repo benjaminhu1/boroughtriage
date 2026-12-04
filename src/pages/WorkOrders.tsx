@@ -67,7 +67,7 @@ export default function WorkOrders() {
   function setSort(key: SortKey) {
     const next = { key, dir: (sort.key === key && sort.dir === "desc" ? "asc" : "desc") as SortDir };
     setSortState(next);
-    savePreferences({ ...loadPreferences(), workOrderSort: `${next.key}-${next.dir}` });
+    savePreferences({ workOrderSort: `${next.key}-${next.dir}` });
   }
 
   const rows = useMemo(() => {

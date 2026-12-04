@@ -87,9 +87,11 @@ export function resetWorkspace(storage: KeyValueStorage | null = browserStorage(
 export const PreferencesSchema = z.object({
   inboxSort: z.enum(["priority", "newest", "oldest"]).default("priority"),
   workOrderSort: z.string().default("updated-desc"),
+  theme: z.enum(["system", "light", "dark"]).default("system"),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
-export const DEFAULT_PREFERENCES: Preferences = { inboxSort: "priority", workOrderSort: "updated-desc" };
+export type ThemePreference = Preferences["theme"];
+export const DEFAULT_PREFERENCES: Preferences = { inboxSort: "priority", workOrderSort: "updated-desc", theme: "system" };
 
 export function loadPreferences(storage: KeyValueStorage | null = browserStorage()): Preferences {
   try {
@@ -102,9 +104,14 @@ export function loadPreferences(storage: KeyValueStorage | null = browserStorage
   }
 }
 
-export function savePreferences(preferences: Preferences, storage: KeyValueStorage | null = browserStorage()): void {
+/**
+ * Saves only the fields given, merged over what is stored now, so a page
+ * holding an older copy of the preferences cannot undo another page's change
+ * (for example, the theme chosen in the sidebar).
+ */
+export function savePreferences(changes: Partial<Preferences>, storage: KeyValueStorage | null = browserStorage()): void {
   try {
-    storage?.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+    storage?.setItem(PREFERENCES_KEY, JSON.stringify({ ...loadPreferences(storage), ...changes }));
   } catch {
     /* ignore */
   }

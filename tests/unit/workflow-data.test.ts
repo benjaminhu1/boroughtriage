@@ -16,7 +16,7 @@ import {
   sortByPriority,
   updateStatus,
 } from "../../src/lib/workflow";
-import { loadPreferences, loadWorkspace, PREFERENCES_KEY, resetWorkspace, saveWorkspace, WORKSPACE_KEY, type KeyValueStorage } from "../../src/lib/storage";
+import { loadPreferences, loadWorkspace, PREFERENCES_KEY, resetWorkspace, savePreferences, saveWorkspace, WORKSPACE_KEY, type KeyValueStorage } from "../../src/lib/storage";
 import type { MaintenanceRequest } from "../../src/types";
 
 const NOW = "2026-12-02T15:00:00.000Z";
@@ -275,6 +275,21 @@ describe("demo workspace and storage", () => {
     const storage = new MemoryStorage();
     storage.setItem(PREFERENCES_KEY, JSON.stringify({ inboxSort: "sideways" }));
     expect(loadPreferences(storage).inboxSort).toBe("priority");
+  });
+
+  it("defaults the theme to the system setting, including for preferences saved before themes existed", () => {
+    const storage = new MemoryStorage();
+    expect(loadPreferences(storage).theme).toBe("system");
+    storage.setItem(PREFERENCES_KEY, JSON.stringify({ inboxSort: "newest", workOrderSort: "id-asc" }));
+    expect(loadPreferences(storage)).toEqual({ inboxSort: "newest", workOrderSort: "id-asc", theme: "system" });
+  });
+
+  it("saves only the changed preference, so one page cannot undo another's choice", () => {
+    const storage = new MemoryStorage();
+    savePreferences({ theme: "dark" }, storage);
+    savePreferences({ inboxSort: "oldest" }, storage);
+    savePreferences({ workOrderSort: "priority-desc" }, storage);
+    expect(loadPreferences(storage)).toEqual({ inboxSort: "oldest", workOrderSort: "priority-desc", theme: "dark" });
   });
 });
 

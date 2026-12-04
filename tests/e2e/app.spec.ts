@@ -306,3 +306,28 @@ test("16. unknown routes show a not-found page", async ({ page }) => {
   await page.getByRole("link", { name: "Go to the maintenance inbox" }).click();
   await expect(page).toHaveURL(/\/inbox$/);
 });
+
+test("18. the theme toggle overrides the system setting and survives a reload", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/inbox");
+  const theme = page.getByRole("complementary", { name: "Primary" }).getByRole("group", { name: "Theme" });
+  const bodyColor = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const lightColor = await bodyColor();
+
+  await theme.getByRole("button", { name: "Dark" }).click();
+  await expect(theme.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+  expect(await bodyColor()).not.toBe(lightColor);
+  const darkColor = await bodyColor();
+
+  // Another page saving its own preference must not undo the theme.
+  await page.getByLabel("Sort requests").selectOption("newest");
+  await page.reload();
+  expect(await bodyColor()).toBe(darkColor);
+  await expect(page.getByLabel("Sort requests")).toHaveValue("newest");
+
+  // "Match system" hands control back to the operating system setting.
+  await theme.getByRole("button", { name: "Match system" }).click();
+  expect(await bodyColor()).toBe(lightColor);
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await bodyColor()).toBe(darkColor);
+});

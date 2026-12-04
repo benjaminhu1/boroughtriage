@@ -151,7 +151,7 @@ export default function Inbox() {
   function setSort(sort: Preferences["inboxSort"]) {
     const next = { ...prefs, inboxSort: sort };
     setPrefs(next);
-    savePreferences(next);
+    savePreferences({ inboxSort: sort });
   }
 
   const filtered = useMemo(() => {
